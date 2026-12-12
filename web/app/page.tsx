@@ -3,6 +3,7 @@ import { CopyCommand } from "./components/CopyCommand";
 import { GITHUB } from "./components/Chrome";
 import { PixelCoin, PixelIcon, type ICONS } from "./components/Pixel";
 import { TerminalTabs, type Shot } from "./components/TerminalTabs";
+import { AsciiCoin } from "./components/AsciiCoin";
 
 const SHOTS: Shot[] = [
   {
@@ -106,8 +107,8 @@ export default function Home() {
   return (
     <div className="page">
       <section className="hero">
-        <div className="hero-coin">
-          <PixelCoin size={112} />
+        <div className="hero-bg">
+          <AsciiCoin />
         </div>
         <h1>Know what your coding agents did.</h1>
         <p className="lede">

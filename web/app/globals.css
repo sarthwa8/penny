@@ -28,7 +28,7 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
 a:hover { text-decoration-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
@@ -65,7 +65,12 @@ code { font-size: 0.86em; background: var(--raised); border: 1px solid var(--lin
 .cmd button:hover { color: var(--ink); background: var(--line-strong); }
 
 /* hero */
-.hero { padding: 88px 0 48px; display: grid; justify-items: center; text-align: center; gap: 18px; }
+.hero { position: relative; isolation: isolate; padding: 150px 0 120px; display: grid; justify-items: center; text-align: center; gap: 18px; }
+/* ASCII penny behind the hero: full-bleed, faint, fading toward the edges so the text stays readable */
+.hero-bg { position: absolute; z-index: -1; top: -60px; bottom: 0; left: calc(50% - 50vw); width: 100vw; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, #000 45%, transparent 90%); mask-image: radial-gradient(ellipse 70% 75% at 50% 50%, #000 45%, transparent 90%); }
+.ascii-coin { position: absolute; inset: 0; margin: 0; font: 11px/12px var(--mono); color: var(--accent); opacity: 0.8; font-weight: 600; white-space: pre; user-select: none; }
+@media (max-width: 640px) { .ascii-coin { font-size: 8px; line-height: 9px; } }
 .hero-coin { margin-bottom: 10px; perspective: 600px; }
 .hero-coin svg { display: block; animation: coin 5s steps(1) infinite; filter: drop-shadow(0 0 28px rgba(217, 146, 90, 0.28)); }
 @keyframes coin {
@@ -80,6 +85,7 @@ code { font-size: 0.86em; background: var(--raised); border: 1px solid var(--lin
   100% { transform: scaleX(1); }
 }
 .hero h1 { font-size: clamp(38px, 6vw, 68px); letter-spacing: -0.045em; line-height: 1.02; }
+.hero h1, .hero p { text-shadow: 0 0 18px #000, 0 0 6px #000, 0 0 2px #000; }
 .hero .lede { font-size: 18px; color: var(--ink-2); max-width: 34em; }
 .hero .actions { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: center; }
 @media (max-width: 640px) { .hero { padding-top: 56px; } .hero .actions .cmd { width: 100%; justify-content: space-between; } }
