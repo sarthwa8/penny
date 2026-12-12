@@ -1,67 +1,113 @@
 "use client";
 
-// A 3D penny drawn in ASCII, filling its positioned parent. Moving the cursor
-// across the window flips it: centre shows the face (stamped ">_"), the edges
-// show the back (stamped "¢"), and vertical movement tilts it a little.
-// Touch devices get a slow idle spin; reduced motion gets one still frame.
+// A small 3D penny drawn in ASCII on a canvas. The cursor's position across
+// the window turns it: centre shows the face (stamped ">_"), the edges show
+// the back (stamped "¢"), and vertical movement tilts it. Touch devices get a
+// slow idle spin; reduced motion gets one still frame.
 //
-// Rendering works like the classic donut.c: sample points on the coin's two
-// faces and rim, rotate them, project with a z-buffer, and pick a character
-// by how much each surface faces the light. Engraved details are just points
-// with their brightness pushed down.
+// Each frame: sample points on both faces and the reeded rim, rotate them,
+// keep the nearest per character cell, light it (diffuse + a specular glint),
+// then draw a character whose shape AND colour follow the brightness, from
+// dark copper through the site accent to a pale highlight.
 
 import { useEffect, useRef } from "react";
 
-const RAMP = " .,:;-=+*#%@";
-const THICK = 0.14;
+const RAMP = " .:-=+*#%@";
+const THICK = 0.12;
+const DOME = 0.3; // how curved the faces look
+const CELL_W = 6; // css px per character
+const CELL_H = 8;
 
-// 7x7 stamps, sampled across the middle of each face. "#" = engraved.
-const FRONT = ["#......", ".#.....", "..#....", ".#.....", "#......", "...####", "......."];
-const BACK = ["...#...", ".#####.", "#..#...", "#..#...", "#..#...", ".#####.", "...#..."];
+// 9x9 stamps, "#" = raised relief.
+const FRONT = [
+  ".........",
+  ".##......",
+  "..##.....",
+  "...##....",
+  "..##.....",
+  ".##......",
+  ".....####",
+  ".........",
+  ".........",
+];
+const BACK = [
+  "....#....",
+  "..#####..",
+  ".##.#....",
+  ".#..#....",
+  ".#..#....",
+  ".##.#....",
+  "..#####..",
+  "....#....",
+  ".........",
+];
+const S = 0.5; // the stamp spans [-S, S] in coin units
 
-function stamp(bitmap: string[], u: number, v: number): boolean {
-  // u, v in coin units; the stamp spans [-0.42, 0.42].
-  const s = 0.42;
-  if (u < -s || u > s || v < -s || v > s) return false;
-  const col = Math.min(6, Math.floor(((u + s) / (2 * s)) * 7));
-  const row = Math.min(6, Math.floor(((s - v) / (2 * s)) * 7));
+function engraved(bitmap: string[], u: number, v: number): boolean {
+  if (u < -S || u >= S || v <= -S || v > S) return false;
+  const col = Math.floor(((u + S) / (2 * S)) * 9);
+  const row = Math.floor(((S - v) / (2 * S)) * 9);
   return bitmap[row][col] === "#";
 }
 
+// brightness 0..1 -> colour, dark copper -> accent -> pale highlight
+function palette(steps: number): string[] {
+  const stops: [number, number[]][] = [
+    [0, [70, 42, 26]],
+    [0.45, [166, 102, 58]],
+    [0.75, [217, 146, 90]],
+    [1, [255, 226, 196]],
+  ];
+  const out: string[] = [];
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    let k = 0;
+    while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+    const [t0, c0] = stops[k];
+    const [t1, c1] = stops[k + 1];
+    const f = (t - t0) / (t1 - t0);
+    const c = c0.map((x, j) => Math.round(x + (c1[j] - x) * f));
+    out.push(`rgb(${c[0]},${c[1]},${c[2]})`);
+  }
+  return out;
+}
+
 export function AsciiCoin() {
-  const pre = useRef<HTMLPreElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const el = pre.current;
-    const host = el?.parentElement;
-    if (!el || !host) return;
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hover = window.matchMedia("(hover: hover)").matches;
+    const LEVELS = 24;
+    const colors = palette(LEVELS);
+    const font = getComputedStyle(canvas).fontFamily || "monospace";
 
     let cols = 0;
     let rows = 0;
-    let z = new Float32Array(0);
-    let out: string[] = [];
-    let charW = 6;
-    let charH = 10;
+    let depth = new Float32Array(0);
+    let light = new Float32Array(0);
 
-    const measure = () => {
-      const probe = document.createElement("span");
-      probe.textContent = "0".repeat(20);
-      el.appendChild(probe);
-      const r = probe.getBoundingClientRect();
-      el.removeChild(probe);
-      charW = r.width / 20 || 6;
-      charH = parseFloat(getComputedStyle(el).lineHeight) || r.height || 10;
-      cols = Math.max(10, Math.floor(host.clientWidth / charW));
-      rows = Math.max(6, Math.floor(host.clientHeight / charH));
-      z = new Float32Array(cols * rows);
-      out = new Array(cols * rows);
+    const resize = () => {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.font = `600 ${CELL_H + 1}px ${font}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      cols = Math.floor(w / CELL_W);
+      rows = Math.floor(h / CELL_H);
+      depth = new Float32Array(cols * rows);
+      light = new Float32Array(cols * rows);
     };
 
-    // Precomputed sample angles.
-    const NA = 720;
+    const NA = 540;
     const cosA = new Float32Array(NA);
     const sinA = new Float32Array(NA);
     for (let i = 0; i < NA; i++) {
@@ -69,91 +115,103 @@ export function AsciiCoin() {
       sinA[i] = Math.sin((i / NA) * Math.PI * 2);
     }
 
-    const draw = (theta: number, phi: number) => {
-      z.fill(0);
-      out.fill(" ");
-      const cT = Math.cos(theta), sT = Math.sin(theta), cP = Math.cos(phi), sP = Math.sin(phi);
-      // Coin radius in rows; chars are taller than wide, so x is stretched.
-      const R = Math.min(rows * 0.46, (cols * charW) / charH * 0.42);
-      const K2 = 4;
-      const K1 = R * K2;
-      const aspect = charH / charW;
-      const cx = cols / 2;
-      const cy = rows / 2;
-      // Light from upper left, slightly in front.
-      const lx = -0.45, ly = 0.55, lz = 0.7;
+    // light from upper left, towards the viewer; half vector for the glint
+    const Ln = Math.hypot(-0.4, 0.5, 0.8);
+    const lx = -0.4 / Ln, ly = 0.5 / Ln, lz = 0.8 / Ln;
+    const Hn = Math.hypot(lx, ly, lz + 1);
+    const hx = lx / Hn, hy = ly / Hn, hz = (lz + 1) / Hn;
 
-      const plot = (x: number, y: number, zz: number, nx: number, ny: number, nz: number, dim: number) => {
-        // rotate about Y (flip), then X (tilt)
-        const x1 = x * cT + zz * sT;
-        const z1 = -x * sT + zz * cT;
+    const draw = (theta: number, phi: number) => {
+      depth.fill(0);
+      light.fill(-1);
+      const cT = Math.cos(theta), sT = Math.sin(theta), cP = Math.cos(phi), sP = Math.sin(phi);
+      const aspect = CELL_H / CELL_W;
+      const R = Math.min(rows * 0.45, (cols / aspect) * 0.45);
+      const K2 = 5;
+      const K1 = R * K2;
+      const cx = cols / 2 - 0.5;
+      const cy = rows / 2 - 0.5;
+
+      const plot = (x: number, y: number, z: number, nx: number, ny: number, nz: number, albedo: number) => {
+        const nl = 1 / Math.hypot(nx, ny, nz);
+        nx *= nl; ny *= nl; nz *= nl;
+        const x1 = x * cT + z * sT;
+        const z1 = -x * sT + z * cT;
         const y2 = y * cP - z1 * sP;
         const z2 = y * sP + z1 * cP;
         const nx1 = nx * cT + nz * sT;
         const nz1 = -nx * sT + nz * cT;
         const ny2 = ny * cP - nz1 * sP;
         const nz2 = ny * sP + nz1 * cP;
-        if (nz2 < -0.05) return; // facing away
+        if (nz2 < 0) return;
         const ooz = 1 / (z2 + K2);
         const px = Math.round(cx + K1 * ooz * x1 * aspect);
         const py = Math.round(cy - K1 * ooz * y2);
         if (px < 0 || px >= cols || py < 0 || py >= rows) return;
         const i = px + py * cols;
-        if (ooz <= z[i]) return;
-        z[i] = ooz;
-        const L = Math.max(0, nx1 * lx + ny2 * ly + nz2 * lz) * dim;
-        out[i] = RAMP[Math.min(RAMP.length - 1, 1 + Math.floor(L * (RAMP.length - 1.01)))];
+        if (ooz <= depth[i]) return;
+        depth[i] = ooz;
+        const diff = Math.max(0, nx1 * lx + ny2 * ly + nz2 * lz);
+        const spec = Math.pow(Math.max(0, nx1 * hx + ny2 * hy + nz2 * hz), 60);
+        light[i] = Math.min(1, 0.1 + albedo * 0.8 * diff + 0.45 * spec);
       };
 
       const h = THICK / 2;
-      const steps = Math.ceil(R * 1.6);
+      const steps = Math.ceil(R * 2.2);
       for (let ri = 0; ri <= steps; ri++) {
         const r = ri / steps;
-        const ring = r > 0.8 && r < 0.87; // engraved inner ring
-        const rim = r > 0.93; // raised rim catches more light
+        const ring = r > 0.8 && r < 0.84;
+        const rim = r > 0.92;
         for (let a = 0; a < NA; a++) {
           const u = r * cosA[a];
           const v = r * sinA[a];
-          const fDim = ring || stamp(FRONT, u, v) ? 0.35 : rim ? 1.15 : 0.85;
-          const bDim = ring || stamp(BACK, -u, v) ? 0.35 : rim ? 1.15 : 0.85;
-          plot(u, v, h, 0, 0, 1, fDim);
-          plot(u, v, -h, 0, 0, -1, bDim);
+          // a slightly domed face, so light and the glint travel across it
+          const nu = u * DOME, nv = v * DOME;
+          const field = rim ? 1.05 : 0.62;
+          const f = engraved(FRONT, u, v) ? 1.45 : ring ? 1.2 : field;
+          const b = engraved(BACK, -u, v) ? 1.45 : ring ? 1.2 : field;
+          plot(u, v, h, nu, nv, 1, f);
+          plot(u, v, -h, nu, nv, -1, b);
         }
       }
-      const edge = 8;
-      for (let k = 0; k <= edge; k++) {
-        const zz = -h + (k / edge) * THICK;
-        // reeded edge: alternate brightness around the rim
-        for (let a = 0; a < NA; a++) plot(cosA[a], sinA[a], zz, cosA[a], sinA[a], 0, (a >> 2) % 2 ? 0.9 : 0.6);
+      for (let k = 0; k <= 6; k++) {
+        const z = -h + (k / 6) * THICK;
+        for (let a = 0; a < NA; a++) plot(cosA[a], sinA[a], z, cosA[a], sinA[a], 0, (a >> 1) % 2 ? 0.95 : 0.6);
       }
 
-      let s = "";
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) s += out[x + y * cols];
-        s += "\n";
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // draw grouped by colour so fillStyle changes at most LEVELS times
+      for (let lv = 0; lv < LEVELS; lv++) {
+        ctx.fillStyle = colors[lv];
+        for (let i = 0; i < light.length; i++) {
+          const L = light[i];
+          if (L < 0) continue;
+          if (Math.min(LEVELS - 1, Math.floor(L * LEVELS)) !== lv) continue;
+          const ch = RAMP[1 + Math.min(RAMP.length - 2, Math.floor(L * (RAMP.length - 1)))];
+          ctx.fillText(ch, (i % cols) * CELL_W + CELL_W / 2, Math.floor(i / cols) * CELL_H + CELL_H / 2);
+        }
       }
-      el.textContent = s;
     };
 
-    measure();
+    resize();
 
-    let theta = 0.35;
-    let phi = -0.12;
+    let theta = 0.3;
+    let phi = -0.15;
     let tTheta = theta;
     let tPhi = phi;
     let raf = 0;
-    let visible = true;
     let running = false;
+    let visible = true;
 
     const tick = (t: number) => {
       running = false;
       if (!visible) return;
       if (!hover) {
-        tTheta = t * 0.0006;
-        tPhi = -0.12;
+        tTheta = t * 0.0007;
+        tPhi = -0.15 + Math.sin(t * 0.0005) * 0.1;
       }
-      theta += (tTheta - theta) * 0.12;
-      phi += (tPhi - phi) * 0.12;
+      theta += (tTheta - theta) * 0.1;
+      phi += (tPhi - phi) * 0.1;
       draw(theta, phi);
       if (!hover || Math.abs(tTheta - theta) > 0.002 || Math.abs(tPhi - phi) > 0.002) start();
     };
@@ -165,27 +223,31 @@ export function AsciiCoin() {
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
-      // Centre of the window = face up; each edge = back. Full width ≈ one flip.
-      tTheta = (e.clientX / window.innerWidth - 0.5) * Math.PI * 2 + 0.35;
-      tPhi = (e.clientY / window.innerHeight - 0.5) * 0.7 - 0.12;
+      tTheta = (e.clientX / window.innerWidth - 0.5) * Math.PI * 2 + 0.3;
+      tPhi = (e.clientY / window.innerHeight - 0.5) * 0.8 - 0.15;
       start();
     };
 
     draw(theta, phi);
     const ro = new ResizeObserver(() => {
-      measure();
+      resize();
       draw(theta, phi);
     });
-    ro.observe(host);
+    ro.observe(canvas);
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       if (visible) start();
     });
-    io.observe(host);
+    io.observe(canvas);
     if (!reduced) {
       window.addEventListener("pointermove", onMove, { passive: true });
       if (!hover) start();
     }
+    // the mono font may load after the first frame
+    document.fonts?.ready.then(() => {
+      resize();
+      draw(theta, phi);
+    });
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
@@ -194,5 +256,5 @@ export function AsciiCoin() {
     };
   }, []);
 
-  return <pre ref={pre} className="ascii-coin" aria-hidden="true" />;
+  return <canvas ref={ref} className="ascii-coin" aria-hidden="true" />;
 }

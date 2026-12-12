@@ -107,7 +107,7 @@ export default function Home() {
   return (
     <div className="page">
       <section className="hero">
-        <div className="hero-bg">
+        <div className="hero-coin">
           <AsciiCoin />
         </div>
         <h1>Know what your coding agents did.</h1>
