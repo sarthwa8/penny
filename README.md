@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://penny-code.vercel.app/">Website</a> ·
   <a href="https://penny-code.vercel.app/docs/">Docs</a> ·
-  <a href="https://penny-code.vercel.app/explorer/">Spend Explorer</a>
+  <a href="https://penny-code.vercel.app/explorer/">Analyze spend</a>
 </p>
 
 <p align="center">
@@ -110,7 +110,7 @@ See the [docs](https://penny-code.vercel.app/docs/#own-agent) for the full comma
 
 ## Feedback
 
-Penny is new, and what gets built next depends on what people actually hit. Tried it? [Leave two minutes of feedback](https://github.com/sarthwa8/penny/issues/new?template=feedback.yml), or [open an issue](https://github.com/sarthwa8/penny/issues) for bugs and ideas.
+Penny is new, and what gets built next depends on what people actually hit. Tried it? [Leave two minutes of feedback](https://penny-code.vercel.app/feedback/), or [open an issue](https://github.com/sarthwa8/penny/issues) for bugs and ideas.
 
 ## Privacy
 
@@ -126,7 +126,7 @@ src/claudecode/ Claude Code integration: transcript pricing, status line, budget
 src/cost/       pure TypeScript pricing, meter, budget governor, estimates, hash-chained ledger
 src/session/, src/ui/   Penny's own agent (Agent SDK + Ink)
 cloud/          optional team control plane (Lambda + DynamoDB + Cognito, Terraform)
-web/            website, docs and Spend Explorer (Next.js static export)
+web/            website, docs, spend analyzer and feedback form (Next.js)
 ```
 
 CI runs the test suite on Linux, macOS and Windows.

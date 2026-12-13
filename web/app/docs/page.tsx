@@ -88,7 +88,7 @@ penny usage --json`}</code>
           </div>
           <p>
             For a breakdown of Claude Code by project, model and day, run <code>penny cc spend</code>, or open the{" "}
-            <Link href="/explorer">Spend Explorer</Link> and drop in your transcripts. It runs entirely in your browser.
+            <Link href="/explorer">Analyze spend</Link> page and drop in your transcripts. It runs entirely in your browser.
           </p>
         </section>
 
@@ -325,6 +325,7 @@ penny demo                         # scripted tour, no key needed`}</code>
               <tr><td>penny spend, sessions</td><td>Spend and sessions from Penny&apos;s own agent.</td></tr>
               <tr><td>penny models</td><td>Built-in prices. Override in <code>~/.penny/pricing.json</code>.</td></tr>
               <tr><td>penny doctor</td><td>Checks your setup and the ledger&apos;s integrity.</td></tr>
+              <tr><td>penny feedback</td><td>Opens the feedback form in your browser. No account needed.</td></tr>
             </tbody>
           </table>
         </section>
@@ -334,7 +335,7 @@ penny demo                         # scripted tour, no key needed`}</code>
           <p>
             Penny has no telemetry and no server. It reads your agents&apos; session files locally and writes only to your project&apos;s{" "}
             <code>.penny/</code> folder, the instruction files you ask it to sync, and (if you install the extras) Claude Code&apos;s settings.
-            The Spend Explorer reads files in your browser and uploads nothing. Commit <code>.penny/</code> to share notes and handoffs with
+            The Analyze spend page reads files in your browser and uploads nothing. Commit <code>.penny/</code> to share notes and handoffs with
             your team, or add it to <code>.gitignore</code>.
           </p>
         </section>

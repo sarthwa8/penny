@@ -1,30 +1,16 @@
 import Link from "next/link";
 import { CopyCommand } from "./components/CopyCommand";
 import { GITHUB } from "./components/Chrome";
-import { PixelCoin, PixelIcon, type ICONS } from "./components/Pixel";
-import { TerminalTabs, type Shot } from "./components/TerminalTabs";
+import { PixelCoin } from "./components/Pixel";
+import { Answers, type Answer } from "./components/Answers";
 import { AsciiCoin } from "./components/AsciiCoin";
 
-const SHOTS: Shot[] = [
-  {
-    id: "overview",
-    label: "penny",
-    src: "/screens/overview.png",
-    w: 1020,
-    h: 500,
-    alt: "Running penny in a project shows this week's usage for Claude Code and Codex, the sessions in this project, whether there is an open handoff or shared notes, and suggested next steps.",
-  },
-  {
-    id: "usage",
-    label: "usage",
-    src: "/screens/usage.png",
-    w: 960,
-    h: 470,
-    alt: "penny usage lists Claude Code with 6 sessions and 7.9 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used.",
-  },
+const ANSWERS: Answer[] = [
   {
     id: "estimate",
-    label: "estimate",
+    q: "What will my next message cost?",
+    body: "The least it can cost, from what the session has loaded, and a likely range learned from your own past prompts on the same model.",
+    cmd: "penny estimate",
     src: "/screens/estimate.png",
     w: 1020,
     h: 330,
@@ -32,46 +18,43 @@ const SHOTS: Shot[] = [
   },
   {
     id: "blame",
-    label: "blame",
+    q: "Which session wrote this code?",
+    body: "Each AI-written line of a file, grouped by the session that wrote it, with the prompt behind it and what that session cost.",
+    cmd: "penny blame src/orders.ts",
     src: "/screens/blame.png",
     w: 1100,
     h: 300,
     alt: "penny blame on src/orders.ts reports how many lines trace back to AI sessions, grouped by session with the prompt that produced them.",
   },
   {
+    id: "usage",
+    q: "What did each agent use this week?",
+    body: "Sessions, tokens and cost for Claude Code and Codex, and how close Codex is to its 5-hour and weekly limits.",
+    cmd: "penny usage",
+    src: "/screens/usage.png",
+    w: 960,
+    h: 470,
+    alt: "penny usage lists Claude Code with 6 sessions and 7.9 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used.",
+  },
+  {
     id: "memory",
-    label: "memory",
+    q: "How do I give every agent the same rules?",
+    body: "Write a rule once. Penny adds it to CLAUDE.md, AGENTS.md and the other instruction files your agents read.",
+    cmd: 'penny memory add "use pnpm, never npm"',
     src: "/screens/memory.png",
     w: 1020,
     h: 200,
     alt: "penny memory add saves the note \"use pnpm, never npm\" and writes it to CLAUDE.md for Claude Code and AGENTS.md for Codex, OpenCode, Cursor and more.",
   },
-];
-
-const FEATURES: { icon: keyof typeof ICONS; title: string; body: string; cmd: string }[] = [
   {
-    icon: "usage",
-    title: "Usage and limits",
-    body: "What each agent used this week, and how close Codex is to its limits.",
-    cmd: "penny usage",
-  },
-  {
-    icon: "blame",
-    title: "AI blame",
-    body: "Which session wrote each line of a file, and the prompt behind it.",
-    cmd: "penny blame src/orders.ts",
-  },
-  {
-    icon: "notes",
-    title: "One set of project notes",
-    body: "Write a rule once. Every agent's instruction file gets it.",
-    cmd: 'penny memory add "use pnpm"',
-  },
-  {
-    icon: "handoff",
-    title: "Handoffs between agents",
-    body: "Where a session stopped, ready for the next agent to pick up.",
-    cmd: "penny pickup --to codex",
+    id: "overview",
+    q: "Where did the last session stop?",
+    body: "This project at a glance: recent sessions, an open handoff for the next agent to pick up, and what to do next.",
+    cmd: "penny",
+    src: "/screens/overview.png",
+    w: 1020,
+    h: 500,
+    alt: "Running penny in a project shows this week's usage for Claude Code and Codex, the sessions in this project, whether there is an open handoff or shared notes, and suggested next steps.",
   },
 ];
 
@@ -122,13 +105,10 @@ export default function Home() {
         <div className="hero-coin">
           <AsciiCoin />
         </div>
-        <Link className="news" href="/docs#cost">
-          <span className="news-tag">New</span>
-          See what your next message will cost
-        </Link>
-        <h1>Know what your coding agents did.</h1>
+        <h1>See what your coding agent will cost, before you send.</h1>
         <p className="lede">
-          What Claude Code and Codex did, what it cost, and what the next message will cost. Read from files already on your machine.
+          Penny reads what Claude Code and Codex leave on your machine: what each session cost, which one wrote each line, and where it
+          stopped.
         </p>
         <div className="actions">
           <CopyCommand command="npx penny-code" label="Copy the command that runs Penny" />
@@ -138,61 +118,14 @@ export default function Home() {
         </div>
       </section>
 
-      <TerminalTabs shots={SHOTS} />
-      <p className="caption">Real output, run on a sample project.</p>
+      <section className="answers-sec" aria-label="What Penny answers">
+        <Answers items={ANSWERS} />
+        <p className="caption">Real output, run on a sample project.</p>
+      </section>
 
       <p className="works">
         Works alongside <strong>Claude Code</strong>, <strong>Codex</strong>, OpenCode, Cursor, Gemini CLI and GitHub Copilot.
       </p>
-
-      <section className="section" aria-labelledby="what-h">
-        <h2 id="what-h">What it answers</h2>
-        <div className="forecast">
-          <div>
-            <PixelIcon name="forecast" size={28} />
-            <h3>What will my next message cost?</h3>
-            <p>
-              The least it can cost, from what the session has already loaded, and a likely range learned from your own past prompts on the
-              same model.
-            </p>
-            <code className="feature-cmd">penny estimate</code>
-          </div>
-          <div className="fc-card" role="img" aria-label="Example forecast: likely $0.71, usually $0.35 to $1.46, at least $0.04, cache warm for 49 minutes">
-            <div className="fc-main">
-              <span className="k">Likely</span>
-              <span className="v">$0.71</span>
-            </div>
-            <div className="fc-range" aria-hidden="true">
-              <span className="fc-band" />
-              <span className="fc-mark" />
-            </div>
-            <div className="fc-row">
-              <div>
-                <span className="k">Usually</span>
-                <span className="v">$0.35 – $1.46</span>
-              </div>
-              <div>
-                <span className="k">At least</span>
-                <span className="v">$0.04</span>
-              </div>
-              <div>
-                <span className="k">Cache</span>
-                <span className="v">warm, 49 min</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="features">
-          {FEATURES.map((f) => (
-            <article key={f.title} className="feature">
-              <PixelIcon name={f.icon} size={24} />
-              <h3>{f.title}</h3>
-              <p>{f.body}</p>
-              <code className="feature-cmd">{f.cmd}</code>
-            </article>
-          ))}
-        </div>
-      </section>
 
       <section className="section split" aria-labelledby="cc-h">
         <div>

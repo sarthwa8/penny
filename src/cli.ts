@@ -305,6 +305,15 @@ async function main(): Promise<void> {
   });
 
   program
+    .command("feedback")
+    .description("send feedback in your browser (no account needed)")
+    .option("--print", "print the link instead of opening it")
+    .action(async (opts) => {
+      const { runFeedback } = await import("./feedback.js");
+      process.exit(runFeedback({ print: opts.print }));
+    });
+
+  program
     .command("doctor")
     .description("check your environment and the integrity of your spend data")
     .action(async () => {

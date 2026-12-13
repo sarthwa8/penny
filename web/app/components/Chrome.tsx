@@ -15,8 +15,9 @@ export function SiteHeader() {
         <nav className="nav" aria-label="Main">
           <Link href="/docs">Docs</Link>
           <Link href="/explorer">
-            <span className="long">Spend </span>Explorer
+            Analyze<span className="long"> spend</span>
           </Link>
+          <Link href="/feedback">Feedback</Link>
           <a className="gh" href={GITHUB}>
             GitHub
           </a>
@@ -33,8 +34,8 @@ export function SiteFooter() {
         <p>Penny is free and open source (MIT).</p>
         <nav aria-label="Footer">
           <Link href="/docs">Docs</Link>
-          <Link href="/explorer">Spend Explorer</Link>
-          <a href={`${GITHUB}/issues/new?template=feedback.yml`}>Send feedback</a>
+          <Link href="/explorer">Analyze spend</Link>
+          <Link href="/feedback">Send feedback</Link>
           <a href={`${GITHUB}/blob/main/CHANGELOG.md`}>Changelog</a>
           <a href={GITHUB}>GitHub</a>
         </nav>
