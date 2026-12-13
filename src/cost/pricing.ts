@@ -8,7 +8,10 @@ export interface TokenUsage {
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens?: number;
+  /** All cache writes, 5-minute and 1-hour together. */
   cacheWriteTokens?: number;
+  /** The part of cacheWriteTokens written to the 1-hour cache (priced at 2x input, not 1.25x). */
+  cacheWrite1hTokens?: number;
 }
 
 export interface Rate {
@@ -16,10 +19,11 @@ export interface Rate {
   out: number;
   cacheRead: number;
   cacheWrite: number; // 5-minute cache write, 1.25x input
+  cacheWrite1h?: number; // 1-hour cache write, 2x input (defaults to that when missing)
 }
 
 function rate(inPerM: number, outPerM: number, cacheReadPerM = inPerM * 0.1): Rate {
-  return { in: inPerM, out: outPerM, cacheRead: cacheReadPerM, cacheWrite: inPerM * 1.25 };
+  return { in: inPerM, out: outPerM, cacheRead: cacheReadPerM, cacheWrite: inPerM * 1.25, cacheWrite1h: inPerM * 2 };
 }
 
 // Anthropic first-party prices as of 2026-11. Keys are matched exact-first,
@@ -76,12 +80,28 @@ export function resolveRate(model: string): Rate | undefined {
 export function costUSD(model: string, u: TokenUsage): number {
   const r = resolveRate(model);
   if (!r) return 0;
+  const write1h = Math.min(u.cacheWrite1hTokens ?? 0, u.cacheWriteTokens ?? 0);
+  const write5m = (u.cacheWriteTokens ?? 0) - write1h;
   return (
     (u.inputTokens / 1e6) * r.in +
     (u.outputTokens / 1e6) * r.out +
     ((u.cacheReadTokens ?? 0) / 1e6) * r.cacheRead +
-    ((u.cacheWriteTokens ?? 0) / 1e6) * r.cacheWrite
+    (write5m / 1e6) * r.cacheWrite +
+    (write1h / 1e6) * (r.cacheWrite1h ?? r.in * 2)
   );
+}
+
+/** TokenUsage from an Anthropic API `usage` object (as Claude Code records it). */
+export function usageFromApi(u: Record<string, unknown>): TokenUsage {
+  const n = (v: unknown) => (typeof v === "number" ? v : 0);
+  const cc = (u.cache_creation ?? {}) as Record<string, unknown>;
+  return {
+    inputTokens: n(u.input_tokens),
+    outputTokens: n(u.output_tokens),
+    cacheReadTokens: n(u.cache_read_input_tokens),
+    cacheWriteTokens: n(u.cache_creation_input_tokens),
+    cacheWrite1hTokens: n(cc.ephemeral_1h_input_tokens),
+  };
 }
 
 /** True when we have no price for the model — meter shows "unpriced" instead of $0.00. */

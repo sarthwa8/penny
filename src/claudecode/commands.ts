@@ -23,6 +23,7 @@ import { localDay, mergeSummaries, summarizeTranscript, type TranscriptSummary }
 import { guardDecision, hookOutput, renderStatusLine } from "./guard.js";
 import { pennyInstalled, installPenny, uninstallPenny } from "./settings.js";
 import { z } from "zod";
+import { statusForecast } from "../forecast/commands.js";
 
 const GUARD_STATE = path.join(PENNY_DIR, "cc-guard.json");
 const GuardStateSchema = z.object({ warned: z.record(z.string(), z.number()) });
@@ -106,7 +107,13 @@ export async function runCcStatusline(): Promise<number> {
   try {
     const input = JSON.parse((await readStdin()) || "{}") as { transcript_path?: string };
     const summary = input.transcript_path ? summarizeSession(input.transcript_path) : undefined;
-    const line = renderStatusLine(summary ?? { costUsd: 0, contextTokens: 0, unpricedModels: [] }, ccBudget());
+    let forecast;
+    try {
+      forecast = input.transcript_path ? statusForecast(input.transcript_path) : undefined;
+    } catch {
+      // the forecast is a bonus; never let it break the status line
+    }
+    const line = renderStatusLine(summary ?? { costUsd: 0, contextTokens: 0, unpricedModels: [] }, ccBudget(), { forecast });
     process.stdout.write(line + "\n");
   } catch {
     process.stdout.write("◆ penny\n");

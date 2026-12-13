@@ -8,7 +8,7 @@
 // by id and counted once. Prices are list prices: for subscription plans this
 // is the API-equivalent cost, not a bill.
 
-import { costUSD, resolveRate, type TokenUsage } from "../cost/pricing.js";
+import { costUSD, resolveRate, usageFromApi, type TokenUsage } from "../cost/pricing.js";
 
 export interface ModelSpend {
   costUsd: number;
@@ -121,14 +121,9 @@ export function summarizeTranscript(text: string, opts: { seen?: Set<string>; si
         if (!s.firstPrompt) s.firstPrompt = p.trim();
       }
     } else if (o.type === "assistant" && msg) {
-      const u = msg.usage as Record<string, number> | undefined;
+      const u = msg.usage as Record<string, unknown> | undefined;
       if (!u) continue;
-      const usage: TokenUsage = {
-        inputTokens: u.input_tokens ?? 0,
-        outputTokens: u.output_tokens ?? 0,
-        cacheReadTokens: u.cache_read_input_tokens ?? 0,
-        cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
-      };
+      const usage: TokenUsage = usageFromApi(u);
       const id = typeof msg.id === "string" ? msg.id : `anon-${++anon}`;
       if (seen?.has(id) && !usages.has(id)) continue;
       const model = typeof msg.model === "string" ? msg.model : "unknown";

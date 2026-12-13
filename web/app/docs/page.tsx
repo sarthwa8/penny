@@ -92,6 +92,30 @@ penny usage --json`}</code>
           </p>
         </section>
 
+        <section id="cost">
+          <h2>What a message will cost</h2>
+          <pre>
+            <code>{`penny cost        # this session now: tokens loaded, spend, cache, the minimum for the next message
+penny estimate    # the likely cost of the next message, here and in a fresh session`}</code>
+          </pre>
+          <p>
+            Every message re-sends everything the session has already loaded, so a big session makes every message expensive. Penny
+            reads that from the transcript, so <strong>the minimum is exact</strong>. Claude Code&apos;s prompt cache lasts about an hour:
+            come back later and the next message pays full price to re-load the whole session. <code>penny cost</code> shows how long
+            the cache has left.
+          </p>
+          <p>
+            <strong>The likely cost is a range, never one number.</strong> The same request can cost many times more on one run than
+            another. Penny learns the range from your own past prompts, separately for each model, because models differ a lot. In a
+            test on about 600 real prompts, roughly 3 in 4 landed inside it. What you type barely moves it; the model and the session&apos;s
+            size do.
+          </p>
+          <p>
+            The status line from <code>penny cc install</code> shows the same thing as you work:{" "}
+            <code>next ≥$0.05 · cache 48m · likely $0.85</code>. Claude Code only for now.
+          </p>
+        </section>
+
         <section id="blame">
           <h2>AI blame</h2>
           <pre>
@@ -220,6 +244,8 @@ penny cc uninstall              # remove everything Penny added`}</code>
             <tbody>
               <tr><td><code>/penny:overview</code></td><td>Usage this week and what&apos;s going on in this project</td></tr>
               <tr><td><code>/penny:usage</code></td><td>Usage per agent, the last five hours, Codex limits</td></tr>
+              <tr><td><code>/penny:cost</code></td><td>This session now: tokens loaded, spend, cache, the minimum for the next message</td></tr>
+              <tr><td><code>/penny:estimate</code></td><td>What the next message will likely cost, here and in a fresh session</td></tr>
               <tr><td><code>/penny:blame [file]</code></td><td>Which AI session wrote a file&apos;s lines. With no file, lists files an AI edited</td></tr>
               <tr><td><code>/penny:notes [add &quot;…&quot;]</code></td><td>One set of project notes for every agent</td></tr>
               <tr><td><code>/penny:handoff</code></td><td>Write a handoff note from the latest session</td></tr>
@@ -270,7 +296,7 @@ penny cc uninstall              # remove everything Penny added`}</code>
 penny agent --budget 1             # interactive session capped at $1
 penny agent --plan                 # read-only plan with a cost estimate, then approve
 penny agent -p "summarize src/" --budget 0.25 --json
-penny estimate "add rate limiting to login"   # cost ceilings, no API call
+penny estimate "add rate limiting to login"   # also prices the task for penny agent
 penny demo                         # scripted tour, no key needed`}</code>
           </pre>
           <p>
@@ -287,6 +313,8 @@ penny demo                         # scripted tour, no key needed`}</code>
             <tbody>
               <tr><td>penny</td><td>One-screen overview for this project.</td></tr>
               <tr><td>penny usage</td><td>What each agent used, and plan limits where recorded. <code>--days</code>, <code>--json</code>.</td></tr>
+              <tr><td>penny cost</td><td>This Claude Code session now: tokens loaded, spend, cache, the minimum for the next message. <code>--json</code>.</td></tr>
+              <tr><td>penny estimate</td><td>Likely cost of the next message, learned from your history per model. <code>--refresh</code>, <code>--json</code>. With a prompt, also prices it for <code>penny agent</code>.</td></tr>
               <tr><td>penny blame &lt;file&gt;</td><td>Which AI session wrote each line. <code>file:10-40</code> for line by line.</td></tr>
               <tr><td>penny memory</td><td><code>add</code>, <code>remove</code>, <code>sync</code>, <code>check</code>. <code>--all</code> for every file.</td></tr>
               <tr><td>penny handoff</td><td>Write a handoff from the latest session here. <code>--from</code>, <code>--note</code>.</td></tr>
@@ -294,7 +322,6 @@ penny demo                         # scripted tour, no key needed`}</code>
               <tr><td>penny handoffs</td><td>List handoff notes; <code>--show</code> prints the newest.</td></tr>
               <tr><td>penny cc …</td><td><code>install</code>, <code>uninstall</code>, <code>budget</code>, <code>spend</code>, <code>status</code> for Claude Code.</td></tr>
               <tr><td>penny agent</td><td>Penny&apos;s own budgeted coding agent.</td></tr>
-              <tr><td>penny estimate</td><td>Cost ceilings for a task, without an API call.</td></tr>
               <tr><td>penny spend, sessions</td><td>Spend and sessions from Penny&apos;s own agent.</td></tr>
               <tr><td>penny models</td><td>Built-in prices. Override in <code>~/.penny/pricing.json</code>.</td></tr>
               <tr><td>penny doctor</td><td>Checks your setup and the ledger&apos;s integrity.</td></tr>

@@ -8,6 +8,7 @@
 
 import { formatUSD } from "../cost/pricing.js";
 import type { TranscriptSummary } from "./transcript.js";
+import type { StatusForecast } from "../forecast/commands.js";
 
 export const WARN_FRACTION = 0.8;
 
@@ -60,15 +61,23 @@ const C = {
 };
 
 /** One line for Claude Code's status bar. */
+const shortUSD = (n: number) => (n > 0 && n < 0.01 ? "<$0.01" : `$${n.toFixed(2)}`);
+
 export function renderStatusLine(
   s: Pick<TranscriptSummary, "costUsd" | "contextTokens" | "unpricedModels">,
   budgetUsd: number | undefined,
-  opts: { color?: boolean; todayUsd?: number } = {},
+  opts: { color?: boolean; todayUsd?: number; forecast?: StatusForecast } = {},
 ): string {
   const c = opts.color === false ? { brass: "", dim: "", green: "", yellow: "", red: "", reset: "" } : C;
   const parts: string[] = [`${c.brass}◆ penny${c.reset}`, `${formatUSD(s.costUsd)} session`];
   if (opts.todayUsd !== undefined) parts.push(`${c.dim}${formatUSD(opts.todayUsd)} today${c.reset}`);
   if (s.contextTokens) parts.push(`${c.dim}ctx ${Math.round(s.contextTokens / 1000)}k${c.reset}`);
+  const f = opts.forecast;
+  if (f && s.contextTokens) {
+    if (f.cold) parts.push(`${c.yellow}cache cold · next ≥${shortUSD(f.floor)}${c.reset}`);
+    else parts.push(`${c.dim}next ≥${shortUSD(f.floor)}${f.minutesLeft !== undefined ? ` · cache ${f.minutesLeft}m` : ""}${c.reset}`);
+    if (f.likely !== undefined) parts.push(`${c.dim}likely ${shortUSD(f.likely)}${c.reset}`);
+  }
   if (budgetUsd) {
     const f = s.costUsd / budgetUsd;
     const color = f >= 1 ? c.red : f >= WARN_FRACTION ? c.yellow : c.green;

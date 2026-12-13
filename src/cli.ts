@@ -160,17 +160,36 @@ async function main(): Promise<void> {
     });
 
   program
-    .command("estimate <prompt>")
-    .description("worst-case and typical cost of a task, without calling the API")
-    .option("-m, --model <model>", "model to price", config.defaultModel)
-    .option("--max-turns <n>", "agent turns to assume", parsePositiveInt, 15)
+    .command("cost")
+    .description("this Claude Code session right now: tokens loaded, spend, cache, and the least the next message costs")
+    .option("--session <transcript>", "a specific Claude Code transcript (.jsonl)")
+    .option("--json", "machine-readable output")
+    .action(async (opts, cmd) => {
+      const { runCost } = await import("./forecast/commands.js");
+      const g = cmd.optsWithGlobals();
+      process.exit(runCost({ cwd: process.cwd(), session: opts.session, json: Boolean(g.json) }));
+    });
+
+  program
+    .command("estimate [prompt]")
+    .description("what the next message will likely cost, learned from your own history per model")
+    .option("--session <transcript>", "a specific Claude Code transcript (.jsonl)")
+    .option("--refresh", "re-learn from your transcripts now")
+    .option("-m, --model <model>", "with a prompt: model to price for penny agent", config.defaultModel)
+    .option("--max-turns <n>", "with a prompt: agent turns to assume for penny agent", parsePositiveInt, 15)
     .option("--json", "machine-readable output")
     .action(async (prompt, opts, cmd) => {
-      const { runEstimate } = await import("./reports.js");
+      const { runForecast } = await import("./forecast/commands.js");
       // -m and --json are also root options, so read them merged with globals.
       const g = cmd.optsWithGlobals();
-      const model: string = g.model ?? config.defaultModel;
-      process.exit(runEstimate({ prompt, model, cwd: process.cwd(), maxTurns: opts.maxTurns, json: Boolean(g.json) }));
+      const code = runForecast({ cwd: process.cwd(), session: opts.session, refresh: opts.refresh, json: Boolean(g.json) });
+      if (prompt && !g.json) {
+        const { runEstimate } = await import("./reports.js");
+        console.log("\nIf you ran this task with penny agent instead:");
+        const model: string = g.model ?? config.defaultModel;
+        process.exit(runEstimate({ prompt, model, cwd: process.cwd(), maxTurns: opts.maxTurns, json: false }));
+      }
+      process.exit(code);
     });
 
   program

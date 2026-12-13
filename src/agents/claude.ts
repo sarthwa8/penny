@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { localDay, summarizeTranscript } from "../claudecode/transcript.js";
-import { costUSD } from "../cost/pricing.js";
+import { costUSD, usageFromApi } from "../cost/pricing.js";
 import { addedLines, type AgentEdit, type AgentSessionInfo } from "./types.js";
 import { shellFileWrites } from "./shellWrites.js";
 
@@ -56,7 +56,7 @@ export function parseClaudeSession(text: string, file = ""): AgentSessionInfo {
       continue;
     }
     if (o.type !== "assistant") continue;
-    const u = msg.usage as Record<string, number> | undefined;
+    const u = msg.usage as Record<string, any> | undefined;
     const id = typeof msg.id === "string" ? msg.id : "";
     if (u && id && !seen.has(id)) {
       seen.add(id);
@@ -67,12 +67,7 @@ export function parseClaudeSession(text: string, file = ""): AgentSessionInfo {
       tokensByHour[hour] = (tokensByHour[hour] ?? 0) + n;
       costByHour[hour] =
         (costByHour[hour] ?? 0) +
-        costUSD(String(msg.model ?? ""), {
-          inputTokens: u.input_tokens ?? 0,
-          outputTokens: u.output_tokens ?? 0,
-          cacheReadTokens: u.cache_read_input_tokens ?? 0,
-          cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
-        });
+        costUSD(String(msg.model ?? ""), usageFromApi(u));
     }
     for (const b of (msg.content ?? []) as Record<string, unknown>[]) {
       if (b?.type === "text" && typeof b.text === "string" && b.text.trim()) lastAgentText = b.text.trim();

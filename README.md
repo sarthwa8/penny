@@ -36,11 +36,19 @@ npx penny-code            # one-screen overview for the current project
 | Command | What you get |
 |---|---|
 | `penny` | Overview: this week's usage per agent, sessions in this project, open handoffs, note sync state, next steps. |
+| `penny cost` | This Claude Code session right now: tokens loaded, spend, whether the prompt cache is still warm, and **the least your next message can cost**. |
+| `penny estimate` | **What your next message will likely cost**, as a range learned from your own past prompts on the same model, plus what a fresh session would cost. |
 | `penny usage` | Tokens per agent, the last five hours, the heaviest session, and **Codex plan limits with time to reset**. Costs at API prices as a yardstick. |
 | `penny blame <file>` | **Which AI session wrote each line, and the prompt behind it.** Works on code written before you installed Penny. `file:10-40` for line by line. |
 | `penny memory add "…"` | One set of project notes, written into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot instructions inside a managed block. `penny memory check` fails CI on drift. |
 | `penny handoff` / `penny pickup --to codex` | A one-page handoff from the latest session (task, files changed, commands, the agent's last words) and a fresh session in any agent that starts from it. |
 | `penny cc install --budget 2` | For Claude Code: a status line with session cost, a spending cap that asks Claude to wrap up instead of stopping mid-edit, and auto-handoffs when a session ends. `penny cc uninstall` removes it. |
+
+### How the cost forecast works
+
+Every message you send re-sends everything the session has loaded so far, so the bigger the session, the more each message costs. Penny reads that from the transcript, which makes the minimum exact. After an hour away, Claude Code's prompt cache expires and the next message pays full price to re-load the whole session; Penny shows how long the cache has left.
+
+The likely cost is a range, never a single number: the same request can cost many times more on one run than another. Penny learns it from your own history, separately for each model (models differ a lot: on Opus a prompt typically costs far more relative to the session size than on Sonnet). Tested on about 600 real prompts, roughly 3 in 4 landed inside the range. The status line from `penny cc install` shows it too: `next ≥$0.05 · cache 48m · likely $0.85`.
 
 <p align="center">
   <img src="web/public/screens/blame.png" alt="penny blame src/orders.ts: lines grouped by the AI session and prompt that wrote them." width="820">
@@ -78,6 +86,7 @@ If you use Claude Code in the desktop app or don't want a terminal, install Penn
 |---|---|
 | `/penny:overview` | one-screen summary of usage and this project |
 | `/penny:usage` | usage per agent, last five hours, Codex limits |
+| `/penny:cost` · `/penny:estimate` | this session's cost and cache state, and what the next message will likely cost |
 | `/penny:blame [file]` | which AI session wrote a file's lines; no file lists AI-edited files |
 | `/penny:notes [add "…"]` | one set of project notes for every agent |
 | `/penny:handoff` · `/penny:pickup` | write a handoff, or continue the latest one here |
@@ -94,7 +103,7 @@ npx penny-code demo                  # scripted tour on the real budget engine, 
 export ANTHROPIC_API_KEY=sk-ant-...
 penny agent --budget 1               # interactive, capped at $1
 penny agent -p "summarize src/" --budget 0.25 --json
-penny estimate "add rate limiting to login"
+penny estimate "add rate limiting to login"   # also prices the task for penny agent
 ```
 
 See the [docs](https://penny-code.vercel.app/docs/#own-agent) for the full command list. A self-hosted team tier for pooled spend lives in [`cloud/`](cloud/README.md) (beta).

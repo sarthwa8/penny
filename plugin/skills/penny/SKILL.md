@@ -1,6 +1,6 @@
 ---
 name: penny
-description: Use when the user asks how much they've used Claude Code or Codex (tokens, cost, plan limits, heaviest session), which lines of code an AI agent wrote and why, wants to hand work to another agent or pick up a handoff, or wants a project rule that every coding agent follows (CLAUDE.md, AGENTS.md and the like).
+description: Use when the user asks how much they've used Claude Code or Codex (tokens, cost, plan limits, heaviest session), what this session or their next message will cost, which lines of code an AI agent wrote and why, wants to hand work to another agent or pick up a handoff, or wants a project rule that every coding agent follows (CLAUDE.md, AGENTS.md and the like).
 ---
 
 Penny reads the session logs Claude Code and Codex keep on this machine. Run it with the Bash tool through the plugin's wrapper, which uses an installed `penny` or falls back to npx:
@@ -10,6 +10,8 @@ Penny reads the session logs Claude Code and Codex keep on this machine. Run it 
 | Question | Command |
 |---|---|
 | Usage this week, last 5 hours, Codex limits | `usage` |
+| This session now: tokens loaded, cache warm or cold, least the next message costs | `cost` |
+| Likely cost of the next message, here and in a fresh session | `estimate` |
 | Overview of this project | (no command) |
 | Who wrote this file / these lines | `blame <file>` or `blame <file>:10-40`; no file lists AI-edited files |
 | Write a handoff note | `handoff --note "..."` |

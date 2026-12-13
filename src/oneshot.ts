@@ -6,7 +6,7 @@
 
 import fs from "node:fs";
 import { query, type Options, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { costUSD, formatUSD, isUnpriced } from "./cost/pricing.js";
+import { costUSD, formatUSD, isUnpriced, usageFromApi } from "./cost/pricing.js";
 import { appendRecord } from "./cost/ledger.js";
 import { LEDGER_FILE } from "./config/paths.js";
 
@@ -89,12 +89,7 @@ export async function runOneShot(args: OneShotArgs): Promise<number> {
       if (u) {
         provisional.set(
           id,
-          costUSD(args.model, {
-            inputTokens: u.input_tokens ?? 0,
-            outputTokens: u.output_tokens ?? 0,
-            cacheReadTokens: u.cache_read_input_tokens ?? 0,
-            cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
-          }),
+          costUSD(args.model, usageFromApi(u)),
         );
       }
       return;

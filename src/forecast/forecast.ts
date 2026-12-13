@@ -1,0 +1,168 @@
+// What will the next message cost? Pure logic, no file access.
+//
+// Two parts, kept separate on purpose:
+//  - the floor: what you are certain to pay, because every message re-sends
+//    the context already loaded. Exact, from the transcript.
+//  - the range: what prompts like this usually cost, learned from your own
+//    history *per model* (models differ a lot: in our backtest Opus 5.5
+//    prompts cost ~25x their context price, Sonnet 4.6 ~3x). Never a single
+//    number: the same request can cost 30x more on one run than another.
+//
+// The range is "context price × your usual multiple", where context price =
+// tokens loaded × the model's cache-read rate. Backtested on ~600 real prompts:
+// rank correlation ~0.52, ~74% of prompts inside the p10–p90 range.
+
+import { resolveRate } from "../cost/pricing.js";
+
+export interface Turn {
+  ts: number;
+  repo: string;
+  model: string;
+  /** Context tokens already loaded when the prompt was sent (0 = first prompt). */
+  ctx: number;
+  /** True when the prompt arrived after the prompt cache had expired. */
+  cold: boolean;
+  cost: number;
+}
+
+export interface Quantiles {
+  n: number;
+  p10: number;
+  p50: number;
+  p90: number;
+}
+
+export interface ForecastTable {
+  version: 1;
+  builtAt: string;
+  turns: number;
+  /** Cost multiples for follow-up prompts, by model then warm/cold, plus pooled "*". */
+  multiples: Record<string, { warm?: Quantiles; cold?: Quantiles }>;
+  /** Cost of a session's first prompt, by repo, plus pooled "*". */
+  firstPrompt: Record<string, Quantiles>;
+}
+
+export interface SessionState {
+  model: string;
+  repo: string;
+  /** Tokens loaded after the agent's last reply. */
+  ctx: number;
+  /** When the agent last replied (ms), NaN if never. */
+  lastReplyMs: number;
+  /** How long this session's prompt cache lives, in minutes (Claude Code mostly uses 60). */
+  cacheTtlMin: number;
+}
+
+export interface Band {
+  low: number;
+  typical: number;
+  high: number;
+  n: number;
+  /** What the range was learned from, e.g. "155 past prompts on claude-opus-5-5". */
+  basis: string;
+}
+
+export interface Forecast {
+  cold: boolean;
+  /** Minutes until the cache expires; undefined when already cold or unknown. */
+  minutesLeft?: number;
+  /** Minimum the next message can cost. */
+  floor: number;
+  next?: Band;
+  fresh?: Band;
+}
+
+export const MIN_SAMPLES = 20;
+
+export function quantile(sorted: number[], q: number): number {
+  if (!sorted.length) return NaN;
+  const i = (sorted.length - 1) * q;
+  const lo = Math.floor(i);
+  return sorted[lo] + (sorted[Math.ceil(i)] - sorted[lo]) * (i - lo);
+}
+
+export function quantilesOf(xs: number[]): Quantiles | undefined {
+  if (xs.length < MIN_SAMPLES) return undefined;
+  const s = [...xs].sort((a, b) => a - b);
+  return { n: s.length, p10: quantile(s, 0.1), p50: quantile(s, 0.5), p90: quantile(s, 0.9) };
+}
+
+/** Tokens loaded × cache-read rate: the price of re-sending the context once. */
+export function contextPrice(model: string, ctx: number): number {
+  return (ctx * (resolveRate(model)?.cacheRead ?? 0)) / 1e6;
+}
+
+export function buildTable(turns: Turn[], now = new Date()): ForecastTable {
+  const mult: Record<string, { warm: number[]; cold: number[] }> = {};
+  const first: Record<string, number[]> = {};
+  for (const t of turns) {
+    if (t.ctx === 0) {
+      (first[t.repo] ??= []).push(t.cost);
+      (first["*"] ??= []).push(t.cost);
+      continue;
+    }
+    const price = contextPrice(t.model, t.ctx);
+    if (price <= 0) continue;
+    const r = t.cost / price;
+    for (const key of [t.model, "*"]) (mult[key] ??= { warm: [], cold: [] })[t.cold ? "cold" : "warm"].push(r);
+  }
+  const multiples: ForecastTable["multiples"] = {};
+  for (const [k, v] of Object.entries(mult)) {
+    const warm = quantilesOf(v.warm);
+    const cold = quantilesOf(v.cold);
+    if (warm || cold) multiples[k] = { ...(warm && { warm }), ...(cold && { cold }) };
+  }
+  const firstPrompt: ForecastTable["firstPrompt"] = {};
+  for (const [k, v] of Object.entries(first)) {
+    const q = quantilesOf(v);
+    if (q) firstPrompt[k] = q;
+  }
+  return { version: 1, builtAt: now.toISOString(), turns: turns.length, multiples, firstPrompt };
+}
+
+export function isCold(state: SessionState, nowMs: number): boolean {
+  return Number.isFinite(state.lastReplyMs) && nowMs - state.lastReplyMs >= state.cacheTtlMin * 60_000;
+}
+
+/** The least the next message can cost: re-reading the cache, or re-writing it once it has expired. */
+export function floorCost(state: SessionState, cold: boolean): number {
+  const r = resolveRate(state.model);
+  if (!r || state.ctx === 0) return 0;
+  const write = state.cacheTtlMin > 5 ? (r.cacheWrite1h ?? r.in * 2) : r.cacheWrite;
+  return (state.ctx * (cold ? write : r.cacheRead)) / 1e6;
+}
+
+function freshBand(table: ForecastTable, repo: string): Band | undefined {
+  const own = repo === "*" ? undefined : table.firstPrompt[repo];
+  const q = own ?? table.firstPrompt["*"];
+  if (!q) return undefined;
+  return { low: q.p10, typical: q.p50, high: q.p90, n: q.n, basis: `${q.n} first prompts ${own ? "in this repo" : "across your repos"}` };
+}
+
+export function forecast(state: SessionState | undefined, table: ForecastTable | undefined, nowMs = Date.now()): Forecast {
+  if (!state) return { cold: false, floor: 0, fresh: table && freshBand(table, "*") };
+  const cold = isCold(state, nowMs);
+  const floor = floorCost(state, cold);
+  const minutesLeft =
+    !cold && Number.isFinite(state.lastReplyMs) ? Math.max(0, Math.floor(state.cacheTtlMin - (nowMs - state.lastReplyMs) / 60_000)) : undefined;
+  const out: Forecast = { cold, minutesLeft, floor };
+  if (!table) return out;
+  out.fresh = freshBand(table, state.repo);
+  if (state.ctx === 0) {
+    out.next = out.fresh;
+    return out;
+  }
+  const side = cold ? "cold" : "warm";
+  const own = table.multiples[state.model]?.[side];
+  const q = own ?? table.multiples["*"]?.[side] ?? table.multiples["*"]?.warm;
+  if (!q) return out;
+  const price = contextPrice(state.model, state.ctx);
+  out.next = {
+    low: Math.max(q.p10 * price, floor),
+    typical: Math.max(q.p50 * price, floor),
+    high: Math.max(q.p90 * price, floor),
+    n: q.n,
+    basis: own ? `${q.n} past prompts on ${state.model}${cold ? " after a break" : ""}` : `${q.n} past prompts across your models`,
+  };
+  return out;
+}
