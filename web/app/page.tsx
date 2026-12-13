@@ -12,7 +12,7 @@ const SHOTS: Shot[] = [
     src: "/screens/overview.png",
     w: 1020,
     h: 500,
-    alt: "Running penny in a project shows this week's usage for Claude Code and Codex, the sessions in this project, an open handoff, whether project notes are in sync, and suggested next steps.",
+    alt: "Running penny in a project shows this week's usage for Claude Code and Codex, the sessions in this project, whether there is an open handoff or shared notes, and suggested next steps.",
   },
   {
     id: "usage",
@@ -20,7 +20,7 @@ const SHOTS: Shot[] = [
     src: "/screens/usage.png",
     w: 960,
     h: 470,
-    alt: "penny usage lists Claude Code with 6 sessions and 7.8 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used.",
+    alt: "penny usage lists Claude Code with 6 sessions and 7.9 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used.",
   },
   {
     id: "estimate",
@@ -28,14 +28,14 @@ const SHOTS: Shot[] = [
     src: "/screens/estimate.png",
     w: 1020,
     h: 330,
-    alt: "penny estimate in a Claude Code session with 286k tokens loaded: the next message will likely cost $1.64, within a range of $0.70 to $3.90 and never less than $0.06, learned from 148 past prompts on the same model. A fresh session's first message is likely $0.56.",
+    alt: "penny estimate in a Claude Code session with 175k tokens loaded: the next message will likely cost $0.71, within a range of $0.35 to $1.46 and never less than $0.04, learned from 128 past prompts on the same model. A fresh session's first message is likely $0.26.",
   },
   {
     id: "blame",
     label: "blame",
     src: "/screens/blame.png",
     w: 1100,
-    h: 330,
+    h: 300,
     alt: "penny blame on src/orders.ts reports how many lines trace back to AI sessions, grouped by session with the prompt that produced them.",
   },
   {
@@ -44,40 +44,33 @@ const SHOTS: Shot[] = [
     src: "/screens/memory.png",
     w: 1020,
     h: 200,
-    alt: "penny memory lists the project notes and shows which agent instruction files are up to date.",
+    alt: "penny memory add saves the note \"use pnpm, never npm\" and writes it to CLAUDE.md for Claude Code and AGENTS.md for Codex, OpenCode, Cursor and more.",
   },
 ];
 
-const FEATURES: { icon: keyof typeof ICONS; title: string; body: string; cmd: string; wide?: boolean }[] = [
-  {
-    icon: "forecast",
-    title: "What your next message will cost",
-    body: "Before you send it: the least it can cost, given everything the session has loaded, and a likely range learned from your own past prompts on the same model. Penny also warns when the prompt cache has expired, because the next message then pays to re-load the whole session.",
-    cmd: "penny estimate",
-    wide: true,
-  },
+const FEATURES: { icon: keyof typeof ICONS; title: string; body: string; cmd: string }[] = [
   {
     icon: "usage",
     title: "Usage and limits",
-    body: "What each agent used this week and in the last five hours, the heaviest session, and Codex plan limits with the time until they reset.",
+    body: "What each agent used this week, and how close Codex is to its limits.",
     cmd: "penny usage",
   },
   {
     icon: "blame",
     title: "AI blame",
-    body: "Which lines of a file an agent wrote, in which session, and the prompt that asked for them. Works on code written before you installed Penny.",
+    body: "Which session wrote each line of a file, and the prompt behind it.",
     cmd: "penny blame src/orders.ts",
   },
   {
     icon: "notes",
     title: "One set of project notes",
-    body: "Write a rule once. Penny keeps it in CLAUDE.md, AGENTS.md, GEMINI.md, Cursor and Copilot, and fails CI if one drifts.",
+    body: "Write a rule once. Every agent's instruction file gets it.",
     cmd: 'penny memory add "use pnpm"',
   },
   {
     icon: "handoff",
     title: "Handoffs between agents",
-    body: "A short note of where a session stopped: what was asked, what changed, what's left. Start the next agent from it, even a different one.",
+    body: "Where a session stopped, ready for the next agent to pick up.",
     cmd: "penny pickup --to codex",
   },
 ];
@@ -110,7 +103,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can it really tell what a prompt will cost?",
-    a: "Not to the cent, and nothing can: the same request can cost many times more on one run than another. What Penny can tell you exactly is the minimum, because every message re-sends what the session has loaded. On top of that it shows a range learned from your own history on the same model. In a test on about 600 real prompts, roughly 3 in 4 landed inside it.",
+    a: "Not to the cent, and nothing can: the same request can cost many times more on one run than another. What Penny can tell you exactly is the minimum, because every message re-sends what the session has loaded. On top of that it shows a range learned from your own history on the same model, so it gets sharper the more you use it.",
   },
   {
     q: "Why are costs shown “at API prices” on a subscription?",
@@ -129,9 +122,13 @@ export default function Home() {
         <div className="hero-coin">
           <AsciiCoin />
         </div>
+        <Link className="news" href="/docs#cost">
+          <span className="news-tag">New</span>
+          See what your next message will cost
+        </Link>
         <h1>Know what your coding agents did.</h1>
         <p className="lede">
-          Usage, AI blame, shared project notes and handoffs for Claude Code, Codex and the agents you already use. Runs on your machine.
+          What Claude Code and Codex did, what it cost, and what the next message will cost. Read from files already on your machine.
         </p>
         <div className="actions">
           <CopyCommand command="npx penny-code" label="Copy the command that runs Penny" />
@@ -149,11 +146,46 @@ export default function Home() {
       </p>
 
       <section className="section" aria-labelledby="what-h">
-        <h2 id="what-h">Five questions, one command each</h2>
+        <h2 id="what-h">What it answers</h2>
+        <div className="forecast">
+          <div>
+            <PixelIcon name="forecast" size={28} />
+            <h3>What will my next message cost?</h3>
+            <p>
+              The least it can cost, from what the session has already loaded, and a likely range learned from your own past prompts on the
+              same model.
+            </p>
+            <code className="feature-cmd">penny estimate</code>
+          </div>
+          <div className="fc-card" role="img" aria-label="Example forecast: likely $0.71, usually $0.35 to $1.46, at least $0.04, cache warm for 49 minutes">
+            <div className="fc-main">
+              <span className="k">Likely</span>
+              <span className="v">$0.71</span>
+            </div>
+            <div className="fc-range" aria-hidden="true">
+              <span className="fc-band" />
+              <span className="fc-mark" />
+            </div>
+            <div className="fc-row">
+              <div>
+                <span className="k">Usually</span>
+                <span className="v">$0.35 – $1.46</span>
+              </div>
+              <div>
+                <span className="k">At least</span>
+                <span className="v">$0.04</span>
+              </div>
+              <div>
+                <span className="k">Cache</span>
+                <span className="v">warm, 49 min</span>
+              </div>
+            </div>
+          </div>
+        </div>
         <div className="features">
           {FEATURES.map((f) => (
-            <article key={f.title} className={f.wide ? "feature wide" : "feature"}>
-              <PixelIcon name={f.icon} size={28} />
+            <article key={f.title} className="feature">
+              <PixelIcon name={f.icon} size={24} />
               <h3>{f.title}</h3>
               <p>{f.body}</p>
               <code className="feature-cmd">{f.cmd}</code>
@@ -166,8 +198,8 @@ export default function Home() {
         <div>
           <h2 id="cc-h">Inside Claude Code</h2>
           <p className="sub">
-            Install the plugin and Penny&apos;s commands appear in the chat, in the terminal or the desktop app. It also writes a handoff when a
-            session ends, and can cap what a session spends.
+            Add the plugin to use Penny from the chat, in the terminal or the desktop app. The status line keeps the next message&apos;s cost in
+            view.
           </p>
         </div>
         <div className="stack">
@@ -177,29 +209,9 @@ export default function Home() {
               <span className="dim">/plugin install</span> penny@penny
             </code>
           </pre>
-          <ul className="slash">
-            <li>
-              <code>/penny:estimate</code>
-            </li>
-            <li>
-              <code>/penny:usage</code>
-            </li>
-            <li>
-              <code>/penny:blame</code>
-            </li>
-            <li>
-              <code>/penny:notes</code>
-            </li>
-            <li>
-              <code>/penny:handoff</code>
-            </li>
-            <li>
-              <code>/penny:pickup</code>
-            </li>
-            <li>
-              <code>/penny:budget</code>
-            </li>
-          </ul>
+          <p className="statusline-demo" aria-label="Example status line">
+            <span className="y">◆ penny</span> $2.73 session · ctx 175k · next ≥$0.04 · cache 49m · likely $0.71
+          </p>
         </div>
       </section>
 
@@ -219,9 +231,9 @@ export default function Home() {
             </p>
           </li>
           <li>
-            <h3>Add a note</h3>
+            <h3>Add it to Claude Code</h3>
             <p>
-              <code>penny memory add</code> and every agent follows it from the next session.
+              Optional: the plugin above, for slash commands and the status line.
             </p>
           </li>
         </ol>

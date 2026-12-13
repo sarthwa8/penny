@@ -106,8 +106,7 @@ penny estimate    # the likely cost of the next message, here and in a fresh ses
           </p>
           <p>
             <strong>The likely cost is a range, never one number.</strong> The same request can cost many times more on one run than
-            another. Penny learns the range from your own past prompts, separately for each model, because models differ a lot. In a
-            test on about 600 real prompts, roughly 3 in 4 landed inside it. What you type barely moves it; the model and the session&apos;s
+            another. Penny learns the range from your own past prompts, separately for each model, because models differ a lot. What you type barely moves it; the model and the session&apos;s
             size do.
           </p>
           <p>

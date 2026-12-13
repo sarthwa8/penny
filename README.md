@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="web/public/screens/overview.png" alt="Running penny in a project: this week's usage for Claude Code and Codex, sessions in this project, an open handoff, project-note sync state and next steps." width="820">
+  <img src="web/public/screens/overview.png" alt="Running penny in a project: this week's usage for Claude Code and Codex, sessions in this project, handoff and project-note state and next steps." width="820">
 </p>
 
 ---
@@ -48,7 +48,7 @@ npx penny-code            # one-screen overview for the current project
 
 Every message you send re-sends everything the session has loaded so far, so the bigger the session, the more each message costs. Penny reads that from the transcript, which makes the minimum exact. After an hour away, Claude Code's prompt cache expires and the next message pays full price to re-load the whole session; Penny shows how long the cache has left.
 
-The likely cost is a range, never a single number: the same request can cost many times more on one run than another. Penny learns it from your own history, separately for each model (models differ a lot: on Opus a prompt typically costs far more relative to the session size than on Sonnet). Tested on about 600 real prompts, roughly 3 in 4 landed inside the range. The status line from `penny cc install` shows it too: `next ≥$0.05 · cache 48m · likely $0.85`.
+The likely cost is a range, never a single number: the same request can cost many times more on one run than another. Penny learns it from your own history, separately for each model (models differ a lot: on Opus a prompt typically costs far more relative to the session size than on Sonnet). The status line from `penny cc install` shows it too: `next ≥$0.05 · cache 48m · likely $0.85`.
 
 <p align="center">
   <img src="web/public/screens/blame.png" alt="penny blame src/orders.ts: lines grouped by the AI session and prompt that wrote them." width="820">

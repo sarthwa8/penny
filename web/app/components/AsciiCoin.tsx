@@ -6,7 +6,7 @@
 // slow idle spin; reduced motion gets one still frame.
 //
 // Each frame: sample points on both faces and the reeded rim, rotate them,
-// keep the nearest per character cell, light it (diffuse + a specular glint),
+// keep the nearest per character cell, light it (soft diffuse light),
 // then draw a character whose shape AND colour follow the brightness, from
 // dark copper through the site accent to a pale highlight.
 
@@ -14,9 +14,9 @@ import { useEffect, useRef } from "react";
 
 const RAMP = " .:-=+*#%@";
 const THICK = 0.12;
-const DOME = 0.3; // how curved the faces look
+const DOME = 0.45; // how curved the faces look
 const CELL_W = 6; // css px per character
-const CELL_H = 8;
+const CELL_H = 10;
 
 // 9x9 stamps, "#" = raised relief.
 const FRONT = [
@@ -98,7 +98,7 @@ export function AsciiCoin() {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.font = `600 ${CELL_H + 1}px ${font}`;
+      ctx.font = `600 ${CELL_H}px ${font}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       cols = Math.floor(w / CELL_W);
@@ -115,11 +115,9 @@ export function AsciiCoin() {
       sinA[i] = Math.sin((i / NA) * Math.PI * 2);
     }
 
-    // light from upper left, towards the viewer; half vector for the glint
+    // soft light from the upper left, no specular glint
     const Ln = Math.hypot(-0.4, 0.5, 0.8);
     const lx = -0.4 / Ln, ly = 0.5 / Ln, lz = 0.8 / Ln;
-    const Hn = Math.hypot(lx, ly, lz + 1);
-    const hx = lx / Hn, hy = ly / Hn, hz = (lz + 1) / Hn;
 
     const draw = (theta: number, phi: number) => {
       depth.fill(0);
@@ -152,24 +150,23 @@ export function AsciiCoin() {
         if (ooz <= depth[i]) return;
         depth[i] = ooz;
         const diff = Math.max(0, nx1 * lx + ny2 * ly + nz2 * lz);
-        const spec = Math.pow(Math.max(0, nx1 * hx + ny2 * hy + nz2 * hz), 60);
-        light[i] = Math.min(1, 0.1 + albedo * 0.8 * diff + 0.45 * spec);
+        light[i] = Math.min(1, 0.16 + albedo * 0.78 * diff);
       };
 
       const h = THICK / 2;
       const steps = Math.ceil(R * 2.2);
       for (let ri = 0; ri <= steps; ri++) {
         const r = ri / steps;
-        const ring = r > 0.8 && r < 0.84;
+        const ring = r > 0.78 && r < 0.85;
         const rim = r > 0.92;
         for (let a = 0; a < NA; a++) {
           const u = r * cosA[a];
           const v = r * sinA[a];
           // a slightly domed face, so light and the glint travel across it
           const nu = u * DOME, nv = v * DOME;
-          const field = rim ? 1.05 : 0.62;
-          const f = engraved(FRONT, u, v) ? 1.45 : ring ? 1.2 : field;
-          const b = engraved(BACK, -u, v) ? 1.45 : ring ? 1.2 : field;
+          const field = rim ? 1.05 : 0.7;
+          const f = engraved(FRONT, u, v) ? 1.6 : ring ? 1.15 : field;
+          const b = engraved(BACK, -u, v) ? 1.6 : ring ? 1.15 : field;
           plot(u, v, h, nu, nv, 1, f);
           plot(u, v, -h, nu, nv, -1, b);
         }
@@ -187,7 +184,7 @@ export function AsciiCoin() {
           const L = light[i];
           if (L < 0) continue;
           if (Math.min(LEVELS - 1, Math.floor(L * LEVELS)) !== lv) continue;
-          const ch = RAMP[1 + Math.min(RAMP.length - 2, Math.floor(L * (RAMP.length - 1)))];
+          const ch = RAMP[2 + Math.min(RAMP.length - 3, Math.floor(L * (RAMP.length - 2)))];
           ctx.fillText(ch, (i % cols) * CELL_W + CELL_W / 2, Math.floor(i / cols) * CELL_H + CELL_H / 2);
         }
       }
@@ -202,6 +199,8 @@ export function AsciiCoin() {
     let raf = 0;
     let running = false;
     let visible = true;
+    let lastMove = -1e9;
+    let restTheta = theta;
 
     const tick = (t: number) => {
       running = false;
@@ -209,11 +208,14 @@ export function AsciiCoin() {
       if (!hover) {
         tTheta = t * 0.0007;
         tPhi = -0.15 + Math.sin(t * 0.0005) * 0.1;
+      } else if (t - lastMove > 2500) {
+        // the mouse is resting: sway gently around where it left the coin
+        tTheta = restTheta + Math.sin((t - lastMove) * 0.0009) * 0.35;
       }
       theta += (tTheta - theta) * 0.1;
       phi += (tPhi - phi) * 0.1;
       draw(theta, phi);
-      if (!hover || Math.abs(tTheta - theta) > 0.002 || Math.abs(tPhi - phi) > 0.002) start();
+      start();
     };
     const start = () => {
       if (running || reduced) return;
@@ -225,6 +227,8 @@ export function AsciiCoin() {
       if (e.pointerType !== "mouse") return;
       tTheta = (e.clientX / window.innerWidth - 0.5) * Math.PI * 2 + 0.3;
       tPhi = (e.clientY / window.innerHeight - 0.5) * 0.8 - 0.15;
+      restTheta = tTheta;
+      lastMove = performance.now();
       start();
     };
 
@@ -241,7 +245,7 @@ export function AsciiCoin() {
     io.observe(canvas);
     if (!reduced) {
       window.addEventListener("pointermove", onMove, { passive: true });
-      if (!hover) start();
+      start();
     }
     // the mono font may load after the first frame
     document.fonts?.ready.then(() => {

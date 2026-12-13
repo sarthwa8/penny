@@ -10,7 +10,7 @@ All notable changes to Penny are documented here. The format follows
 
 ### Added
 - **`penny cost`**: this Claude Code session right now: tokens loaded, spend, whether the prompt cache is still warm (and for how long), and the least the next message can cost.
-- **`penny estimate`**: the likely cost of the next message as a range learned from your own past prompts, separately per model, plus what a fresh session's first message costs. Backtested on about 600 real prompts (`scripts/backtest-estimate.ts`): roughly 3 in 4 land in the range. With a prompt, it also prints the old `penny agent` ceilings.
+- **`penny estimate`**: the likely cost of the next message as a range learned from your own past prompts, separately per model, plus what a fresh session's first message costs. The method was chosen by a backtest (`scripts/backtest-estimate.ts`). With a prompt, it also prints the old `penny agent` ceilings.
 - The `penny cc install` status line now shows the cache state, the minimum for the next message and the likely cost. Plugin: `/penny:cost`, `/penny:estimate`.
 
 ### Fixed
