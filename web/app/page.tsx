@@ -103,7 +103,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Can it really tell what a prompt will cost?",
-    a: "Not to the cent, and nothing can: the same request can cost many times more on one run than another. What Penny can tell you exactly is the minimum, because every message re-sends what the session has loaded. On top of that it shows a range learned from your own history on the same model, so it gets sharper the more you use it.",
+    a: "Not to the cent, and nothing can: the same request can cost many times more on one run than another. What Penny can tell you exactly is the minimum, because every message re-sends what the session has loaded. On top of that it shows a range learned from your own history on the same model. Tested on about 80,000 prompts from 463 developers' real Claude Code sessions, about 4 in 5 landed inside it.",
   },
   {
     q: "Why are costs shown “at API prices” on a subscription?",
