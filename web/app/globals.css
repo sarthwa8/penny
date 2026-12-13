@@ -85,7 +85,7 @@ code { font-size: 0.86em; background: var(--raised); border: 1px solid var(--lin
   .ans-list button { flex: 0 0 auto; max-width: 15em; scroll-snap-align: start; }
 }
 .term-title { font: 12.5px var(--mono); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.term-body { aspect-ratio: 1020 / 500; display: grid; align-items: start; justify-items: center; padding: 6px 0; }
+.term-body { padding: 6px 0; }
 .ans-cap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 16px 20px; border-top: 1px solid var(--line); }
 .ans-cap p { color: var(--ink-2); font-size: 15px; max-width: 56ch; }
 .ans-cap code { color: var(--accent); background: var(--accent-wash); border-color: transparent; font-size: 13px; }
