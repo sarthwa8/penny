@@ -18,22 +18,28 @@ python swechat.py
 python netpreme.py
 ```
 
-Results on 2026-12-14:
+Results on 2026-12-14, with `swechat.py` an exact port of `forecast()`:
 
-| SWE-chat | Prompts | In p10–p90 range | Typical miss | Rank corr (baseline) |
-|---|---|---|---|---|
-| All | 80,869 (463 users) | 78% | ×2.4 | 0.64 (0.48) |
-| Opus | 65,067 | 78% | ×2.4 | 0.60 (0.44) |
-| Sonnet | 10,105 | 78% | ×2.2 | 0.53 (0.37) |
-| Fable | 5,231 | 75% | ×2.4 | 0.50 (0.05) |
-| Cache warm | 75,641 | 79% | ×2.4 | 0.62 (0.48) |
-| Cache expired | 5,228 | 65% | ×2.5 | 0.61 (0.54) |
+| SWE-chat | Prompts | In p10–p90 range | Typical miss | Rank corr (baseline) | Minimum held |
+|---|---|---|---|---|---|
+| All | 80,541 (463 users) | 78% | ×2.3 | 0.64 (0.48) | 100% |
+| Opus | 64,851 | 79% | ×2.3 | 0.61 (0.44) | 100% |
+| Sonnet | 10,023 | 78% | ×2.1 | 0.54 (0.37) | 100% |
+| Fable | 5,202 | 75% | ×2.3 | 0.50 (0.04) | 100% |
+| Cache warm | 75,357 | 78% | ×2.4 | 0.62 (0.48) | 100% |
+| Cache expired | 5,184 | 81% | ×1.4 | 0.75 (0.54) | 100% |
 
-The minimum held on 100% of warm-cache prompts. Baseline: the user's median
-past prompt cost. SWE-chat doesn't split 1-hour from 5-minute cache writes, so
-all writes are priced at the 1-hour rate (2× input). After a break of over an
-hour the range is weaker (65%), probably because people clear or compact the
-session after a break; that's the next thing to improve.
+Baseline: the user's median past prompt cost. SWE-chat doesn't split 1-hour
+from 5-minute cache writes, so all writes are priced at the 1-hour rate (2×
+input).
+
+After a break of over an hour, about 1 in 5 messages still hit the cache
+(another session with the same context can keep it warm), and people rarely
+clear or compact the session. Penny used to treat a full re-load as the
+minimum, which held only 70% of the time and put 56% of these prompts in the
+range. Now the minimum stays a cache read, the re-load cost is shown apart,
+and when warm history stands in for cold the low end assumes the cache
+survived: 81% in range, minimum held 100%.
 
 netpreme: the range learned from half the tasks covered 79% of the other half
 (aim 80%); from only 20 past tasks, 76%.

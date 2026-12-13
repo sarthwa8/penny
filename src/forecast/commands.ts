@@ -43,7 +43,7 @@ function target(cwd: string, session?: string): Target {
 }
 
 function cacheLine(f: Forecast, s: SessionState, now: number): string {
-  if (f.cold) return `cold for ${duration((now - s.lastReplyMs) / 60_000 - s.cacheTtlMin)}: the next message re-loads all ${tokens(s.ctx)} tokens`;
+  if (f.cold) return `cold for ${duration((now - s.lastReplyMs) / 60_000 - s.cacheTtlMin)}: the next message will likely re-load all ${tokens(s.ctx)} tokens`;
   return f.minutesLeft !== undefined ? `warm, ${duration(f.minutesLeft)} left` : "warm";
 }
 
@@ -64,7 +64,7 @@ export function runCost(opts: CostOpts): number {
   const f = forecast(state, undefined, now);
   const spent = summarizeTranscript(fs.readFileSync(transcript, "utf8")).costUsd;
   if (opts.json) {
-    console.log(JSON.stringify({ transcript, model: state.model, contextTokens: state.ctx, spentUsd: spent, cold: f.cold, cacheMinutesLeft: f.minutesLeft ?? null, nextAtLeastUsd: f.floor }, null, 2));
+    console.log(JSON.stringify({ transcript, model: state.model, contextTokens: state.ctx, spentUsd: spent, cold: f.cold, cacheMinutesLeft: f.minutesLeft ?? null, nextAtLeastUsd: f.floor, reloadUsd: f.reload ?? null }, null, 2));
     return 0;
   }
   console.log("");
@@ -72,12 +72,13 @@ export function runCost(opts: CostOpts): number {
   console.log(`  Loaded now      ${tokens(state.ctx)} tokens`);
   console.log(`  Spent so far    ${money(spent)} ${dim("at API prices")}`);
   console.log(`  Cache           ${f.cold ? warn(cacheLine(f, state, now)) : cacheLine(f, state, now)}`);
-  console.log(`  Next message    ${bold(`at least ${money(f.floor)}`)}`);
+  if (f.reload !== undefined) console.log(`  Next message    ${bold(`about ${money(f.reload)} to re-load`)} ${dim(`(at least ${money(f.floor)} if the cache survived)`)}`);
+  else console.log(`  Next message    ${bold(`at least ${money(f.floor)}`)}`);
   if (f.cold && state.ctx > 50_000) {
     console.log(warn(`\n  The cache has expired. A fresh session skips re-loading ${tokens(state.ctx)} tokens.`));
     console.log(dim(`  To keep the thread: penny handoff, then start a new session and run penny pickup.`));
   } else if (!f.cold && f.minutesLeft !== undefined && f.minutesLeft <= 10 && state.ctx > 50_000) {
-    const later = forecast(state, undefined, state.lastReplyMs + state.cacheTtlMin * 60_000).floor;
+    const later = forecast(state, undefined, state.lastReplyMs + state.cacheTtlMin * 60_000).reload ?? f.floor;
     console.log(warn(`\n  The cache expires in ${duration(f.minutesLeft)}. After that, the next message costs ${money(later)} just to re-load.`));
   }
   console.log(dim(`\nWhat the next message will likely cost: penny estimate`));
@@ -94,7 +95,7 @@ export function runForecast(opts: EstimateOpts): number {
   const now = Date.now();
   const f = forecast(state, table, now);
   if (opts.json) {
-    console.log(JSON.stringify({ model: state?.model ?? null, contextTokens: state?.ctx ?? 0, cold: f.cold, atLeastUsd: f.floor, next: f.next ?? null, freshSession: f.fresh ?? null, learnedFrom: table.turns }, null, 2));
+    console.log(JSON.stringify({ model: state?.model ?? null, contextTokens: state?.ctx ?? 0, cold: f.cold, atLeastUsd: f.floor, reloadUsd: f.reload ?? null, next: f.next ?? null, freshSession: f.fresh ?? null, learnedFrom: table.turns }, null, 2));
     return 0;
   }
   if (table.turns === 0) {
@@ -107,7 +108,8 @@ export function runForecast(opts: EstimateOpts): number {
     console.log(bold("Next message in this session") + dim(` · ${state.model} · ${tokens(state.ctx)} loaded · cache ${f.cold ? "cold" : "warm"}`));
     if (f.next) {
       console.log(`  ${band(f.next)}`);
-      console.log(`  never less than ${money(f.floor)} ${dim("(re-sending what's loaded)")}`);
+      if (f.reload !== undefined) console.log(`  re-loading what's loaded costs about ${money(f.reload)} ${dim(`(as little as ${money(f.floor)} if the cache survived)`)}`);
+      else console.log(`  never less than ${money(f.floor)} ${dim("(re-sending what's loaded)")}`);
       console.log(dim(`  from ${f.next.basis}; the range covers 8 in 10 of them`));
     } else {
       console.log(`  never less than ${money(f.floor)} ${dim("· not enough history on this model for a range yet")}`);
@@ -129,6 +131,7 @@ export interface StatusForecast {
   cold: boolean;
   minutesLeft?: number;
   floor: number;
+  reload?: number;
   likely?: number;
 }
 
@@ -138,5 +141,5 @@ export function statusForecast(transcript: string, now = Date.now()): StatusFore
   if (!state) return undefined;
   // A day-old table is fine here; the status line must stay fast.
   const f = forecast(state, loadTable({ maxAgeMs: 24 * 3600_000 }), now);
-  return { cold: f.cold, minutesLeft: f.minutesLeft, floor: f.floor, likely: f.next?.typical };
+  return { cold: f.cold, minutesLeft: f.minutesLeft, floor: f.floor, reload: f.reload, likely: f.next?.typical };
 }

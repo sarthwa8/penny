@@ -105,6 +105,15 @@ describe("forecast", () => {
     expect(f.next!.typical).toBeCloseTo(contextPrice(OPUS, 200_000) * 4, 9);
   });
 
+  it("after a break, the minimum stays a cache read and the re-load cost is reported apart", () => {
+    const cold = state({ lastReplyMs: now - 3 * 3600_000 });
+    const f = forecast(cold, undefined, now);
+    expect(f.cold).toBe(true);
+    expect(f.floor).toBeCloseTo(floorCost(cold, false), 12);
+    expect(f.reload).toBeCloseTo(floorCost(cold, true), 12);
+    expect(forecast(state(), undefined, now).reload).toBeUndefined();
+  });
+
   it("after a break with only warm history, adds the re-load cost to the warm range", () => {
     const price100k = contextPrice(OPUS, 100_000);
     const table = buildTable(Array.from({ length: 20 }, (_, i) => turn({ cost: price100k * (5 + i) })));
@@ -113,6 +122,8 @@ describe("forecast", () => {
     const reload = floorCost(cold, true) - floorCost(cold, false);
     expect(f.next!.typical).toBeCloseTo(table.multiples[OPUS].warm!.p50 * contextPrice(OPUS, 200_000) + reload, 9);
     expect(f.next!.high).toBeGreaterThan(f.next!.low);
+    // the low end allows for the cache having survived the break
+    expect(f.next!.low).toBeCloseTo(table.multiples[OPUS].warm!.p10 * contextPrice(OPUS, 200_000), 9);
     expect(f.next!.basis).toBe(`20 past prompts on ${OPUS}`);
   });
 
@@ -198,7 +209,7 @@ describe("status line", () => {
   });
 
   it("flags a cold cache", () => {
-    const line = renderStatusLine(base, undefined, { color: false, forecast: { cold: true, floor: 1.9 } });
-    expect(line).toContain("cache cold · next ≥$1.90");
+    const line = renderStatusLine(base, undefined, { color: false, forecast: { cold: true, floor: 0.05, reload: 1.9 } });
+    expect(line).toContain("cache cold · re-load ~$1.90");
   });
 });

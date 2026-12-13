@@ -1,10 +1,8 @@
-# Backtest penny estimate's method on SWE-chat's real Claude Code sessions.
-# Per user, in time order: each prompt is forecast only from that user's
-# earlier prompts, as Penny would on their machine.
-#   price  = context loaded at the prompt x cache-read rate (warm) or
-#            x 1-hour cache-write rate (cold, > 60 min since last reply)
-#   band   = price x the user's p10/p50/p90 cost multiple, same model and
-#            cache state if >= 20 samples, else all their prompts (>= 20)
+# Backtest penny estimate on SWE-chat's real Claude Code sessions, with an
+# exact port of forecast() in src/forecast/forecast.ts. Per user, in time
+# order: each prompt is forecast only from that user's earlier prompts, as
+# Penny does on their machine. A prompt is "cold" after > 60 min without a
+# reply (Claude Code's 1-hour cache).
 import duckdb, math, statistics as st, sys
 from collections import defaultdict
 P = {  # $/M: in, out, read ; 1h write = 2x in  (src/cost/pricing.ts)
@@ -61,45 +59,60 @@ for u, sid, role, conv, rid, model, ts, i, o, cw, cr in rows:
             if not cur["model"]: cur["model"] = model
 close()
 
-def q(xs, p): xs=sorted(xs); return xs[min(len(xs)-1, int(p*len(xs)))]
-def price(tn):
-    r = rate(tn["model"]); return tn["ctx"] * (r[0]*2 if tn["cold"] else r[2]) / 1e6
-by_user = defaultdict(list)
-for tn in turns:
-    if not tn["first"]: by_user[tn["user"]].append(tn)
-res = []  # (fam, cold, actual, lo, mid, hi, floor, baseline)
-for u, ts in by_user.items():
-    ts.sort(key=lambda x: x["ts"] or 0)
-    hist = []
-    for tn in ts:
-        pr = price(tn)
-        if pr <= 0: continue
-        same = [h for h in hist if h[0]==tn["model"] and h[1]==tn["cold"]]
-        pool = same if len(same) >= 20 else (hist if len(hist) >= 20 else None)
-        if pool:
-            ms = [h[2] for h in pool]
-            base = st.median([h[3] for h in hist])
-            res.append((fam(tn["model"]), tn["cold"], tn["cost"], pr*q(ms,.1), pr*q(ms,.5), pr*q(ms,.9), pr, base))
-        hist.append((tn["model"], tn["cold"], tn["cost"]/pr, tn["cost"]))
+
+def quant(xs):
+    s=sorted(xs); n=len(s)
+    def qq(p):
+        i=(n-1)*p; lo=int(i); hi=min(n-1,lo+1); return s[lo]+(s[hi]-s[lo])*(i-lo)
+    return (qq(.1),qq(.5),qq(.9))
+
+def predict(tn, hist):
+    """forecast(): (low, typical, high, floor) or None without 20 samples"""
+    r=rate(tn["model"]); ctx=tn["ctx"]; cold=tn["cold"]
+    price=ctx*r[2]/1e6                      # contextPrice: re-reading the context
+    floor=price                             # floorCost(state, false), even when cold
+    reload=ctx*r[0]*2/1e6-price if cold else 0
+    def ms(model, c): return [m for (mo,cc,m) in hist if (model is None or mo==model) and cc==c]
+    opts=[(ms(tn["model"],cold),0),(ms(tn["model"],False) if cold else [],reload),
+          (ms(None,cold),0),(ms(None,False) if cold else [],reload)]
+    pick=next(((m,e) for m,e in opts if len(m)>=20),None)
+    if not pick: return None
+    (p10,p50,p90),extra=quant(pick[0]),pick[1]
+    at=lambda m: max(m*price+extra, floor)
+    low=max(p10*price, floor) if extra>0 else at(p10)
+    return low, at(p50), at(p90), floor
 
 def rank(xs):
-    o = sorted(range(len(xs)), key=lambda i: xs[i]); r=[0]*len(xs)
+    o=sorted(range(len(xs)), key=lambda i: xs[i]); r=[0]*len(xs)
     for k,i in enumerate(o): r[i]=k
     return r
 def spearman(a,b):
-    ra, rb = rank(a), rank(b); n=len(a); ma=mb=(n-1)/2
-    num=sum((x-ma)*(y-mb) for x,y in zip(ra,rb)); den=math.sqrt(sum((x-ma)**2 for x in ra)*sum((y-mb)**2 for y in rb))
+    ra,rb=rank(a),rank(b); n=len(a); m=(n-1)/2
+    num=sum((x-m)*(y-m) for x,y in zip(ra,rb)); den=math.sqrt(sum((x-m)**2 for x in ra)*sum((y-m)**2 for y in rb))
     return num/den if den else 0
-def report(name, rs):
-    if len(rs) < 50: return
-    act=[r[2] for r in rs]
-    cov = sum(r[3] <= r[2] <= r[5] for r in rs)/len(rs)
-    miss = math.exp(st.median(abs(math.log(r[2]/r[4])) for r in rs if r[2]>0))
-    floor_ok = sum(r[2] >= r[6]*0.999 for r in rs)/len(rs)
-    print(f"{name:22} prompts {len(rs):6}  in range {cov*100:4.0f}%  typical miss x{miss:.1f}  rank corr {spearman([r[4] for r in rs],act):.2f} (baseline {spearman([r[7] for r in rs],act):.2f})  floor held {floor_ok*100:.0f}%")
 
-users_used = sum(1 for u,ts in by_user.items() if len(ts) > 20)
-print(f"Claude Code turns parsed {len(turns)}, users {len(by_user)}, users with >20 prompts {users_used}")
-report("all", res)
-for f in ("opus","sonnet","haiku","fable"): report(f"  {f}", [r for r in res if r[0]==f])
-report("  warm cache", [r for r in res if not r[1]]); report("  cold cache", [r for r in res if r[1]])
+by_user=defaultdict(list)
+for tn in turns:
+    if not tn["first"]: by_user[tn["user"]].append(tn)
+res=[]   # (family, cold, actual, low, typical, high, floor, baseline)
+for u,ts in by_user.items():
+    ts.sort(key=lambda x: x["ts"] or 0); hist=[]; costs=[]
+    for tn in ts:
+        price=tn["ctx"]*rate(tn["model"])[2]/1e6
+        if price<=0: continue
+        p=predict(tn,hist)
+        if p: res.append((fam(tn["model"]),tn["cold"],tn["cost"])+p+(st.median(costs),))
+        hist.append((tn["model"],tn["cold"],tn["cost"]/price)); costs.append(tn["cost"])
+
+def report(name, rs):
+    if len(rs)<50: return
+    act=[r[2] for r in rs]
+    cov=sum(r[3]<=r[2]<=r[5] for r in rs)/len(rs)
+    miss=math.exp(st.median(abs(math.log(r[2]/r[4])) for r in rs if r[2]>0))
+    fl=sum(r[2]>=r[6]*0.999 for r in rs)/len(rs)
+    print(f"{name:14} prompts {len(rs):6}  in range {cov*100:4.0f}%  typical miss x{miss:.1f}  rank corr {spearman([r[4] for r in rs],act):.2f} (baseline {spearman([r[7] for r in rs],act):.2f})  minimum held {fl*100:.0f}%")
+
+print(f"Claude Code prompts parsed {len(turns)}, users {len(by_user)}")
+report("all",res)
+for f in ("opus","sonnet","haiku","fable"): report(f"  {f}",[r for r in res if r[0]==f])
+report("  cache warm",[r for r in res if not r[1]]); report("  cache expired",[r for r in res if r[1]])

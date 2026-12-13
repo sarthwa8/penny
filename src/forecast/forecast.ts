@@ -66,8 +66,11 @@ export interface Forecast {
   cold: boolean;
   /** Minutes until the cache expires; undefined when already cold or unknown. */
   minutesLeft?: number;
-  /** Minimum the next message can cost. */
+  /** Minimum the next message can cost: re-reading the context. Holds even
+   * after a break, because the cache sometimes survives one. */
   floor: number;
+  /** After a break: what re-loading the whole context costs (the likely minimum). */
+  reload?: number;
   next?: Band;
   fresh?: Band;
 }
@@ -142,10 +145,14 @@ function freshBand(table: ForecastTable, repo: string): Band | undefined {
 export function forecast(state: SessionState | undefined, table: ForecastTable | undefined, nowMs = Date.now()): Forecast {
   if (!state) return { cold: false, floor: 0, fresh: table && freshBand(table, "*") };
   const cold = isCold(state, nowMs);
-  const floor = floorCost(state, cold);
+  // The guaranteed minimum is a cache read even when cold: on real sessions
+  // (SWE-chat backtest) about 1 in 5 messages after an hour-long break still
+  // hit the cache, e.g. kept warm by another session with the same context.
+  const floor = floorCost(state, false);
+  const reloadCost = cold ? floorCost(state, true) : undefined;
   const minutesLeft =
     !cold && Number.isFinite(state.lastReplyMs) ? Math.max(0, Math.floor(state.cacheTtlMin - (nowMs - state.lastReplyMs) / 60_000)) : undefined;
-  const out: Forecast = { cold, minutesLeft, floor };
+  const out: Forecast = { cold, minutesLeft, floor, reload: reloadCost };
   if (!table) return out;
   out.fresh = freshBand(table, state.repo);
   if (state.ctx === 0) {
@@ -155,7 +162,7 @@ export function forecast(state: SessionState | undefined, table: ForecastTable |
   // Prefer this model, and history from the same cache state. A cold message
   // is a warm one plus re-loading the context, so warm history can stand in
   // for missing cold history once that re-load cost is added.
-  const reload = cold ? floor - floorCost(state, false) : 0;
+  const reload = cold ? (reloadCost ?? 0) - floor : 0;
   const options: [Quantiles | undefined, boolean, number][] = [
     [table.multiples[state.model]?.[cold ? "cold" : "warm"], true, 0],
     [cold ? table.multiples[state.model]?.warm : undefined, true, reload],
@@ -169,7 +176,8 @@ export function forecast(state: SessionState | undefined, table: ForecastTable |
   const at = (m: number) => Math.max(m * price + extra, floor);
   const after = cold && extra === 0 ? " after a break" : "";
   out.next = {
-    low: at(q.p10),
+    // standing in warm history for cold: the low end is the cache surviving
+    low: extra > 0 ? Math.max(q.p10 * price, floor) : at(q.p10),
     typical: at(q.p50),
     high: at(q.p90),
     n: q.n,

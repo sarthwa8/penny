@@ -74,7 +74,7 @@ export function renderStatusLine(
   if (s.contextTokens) parts.push(`${c.dim}ctx ${Math.round(s.contextTokens / 1000)}k${c.reset}`);
   const f = opts.forecast;
   if (f && s.contextTokens) {
-    if (f.cold) parts.push(`${c.yellow}cache cold · next ≥${shortUSD(f.floor)}${c.reset}`);
+    if (f.cold) parts.push(`${c.yellow}cache cold · re-load ~${shortUSD(f.reload ?? f.floor)}${c.reset}`);
     else parts.push(`${c.dim}next ≥${shortUSD(f.floor)}${f.minutesLeft !== undefined ? ` · cache ${f.minutesLeft}m` : ""}${c.reset}`);
     if (f.likely !== undefined) parts.push(`${c.dim}likely ${shortUSD(f.likely)}${c.reset}`);
   }
