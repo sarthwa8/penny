@@ -23,6 +23,14 @@ const SHOTS: Shot[] = [
     alt: "penny usage lists Claude Code with 6 sessions and 7.8 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used.",
   },
   {
+    id: "estimate",
+    label: "estimate",
+    src: "/screens/estimate.png",
+    w: 1020,
+    h: 330,
+    alt: "penny estimate in a Claude Code session with 286k tokens loaded: the next message will likely cost $1.64, within a range of $0.70 to $3.90 and never less than $0.06, learned from 148 past prompts on the same model. A fresh session's first message is likely $0.56.",
+  },
+  {
     id: "blame",
     label: "blame",
     src: "/screens/blame.png",
@@ -40,7 +48,14 @@ const SHOTS: Shot[] = [
   },
 ];
 
-const FEATURES: { icon: keyof typeof ICONS; title: string; body: string; cmd: string }[] = [
+const FEATURES: { icon: keyof typeof ICONS; title: string; body: string; cmd: string; wide?: boolean }[] = [
+  {
+    icon: "forecast",
+    title: "What your next message will cost",
+    body: "Before you send it: the least it can cost, given everything the session has loaded, and a likely range learned from your own past prompts on the same model. Penny also warns when the prompt cache has expired, because the next message then pays to re-load the whole session.",
+    cmd: "penny estimate",
+    wide: true,
+  },
   {
     icon: "usage",
     title: "Usage and limits",
@@ -84,7 +99,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: "I use Claude Code in the desktop app, not a terminal.",
     a: (
       <>
-        Install the plugin and use Penny from the chat: <code>/penny:usage</code>, <code>/penny:blame</code>, <code>/penny:handoff</code> and the
+        Install the plugin and use Penny from the chat: <code>/penny:estimate</code>, <code>/penny:usage</code>, <code>/penny:blame</code> and the
         rest. Sessions from the desktop app are read the same way as terminal ones.
       </>
     ),
@@ -92,6 +107,10 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: "Which agents does it work with?",
     a: "Usage, blame and handoffs read Claude Code and Codex sessions. Project notes are written for Claude Code, Codex, OpenCode, Cursor, Gemini CLI and GitHub Copilot. Any agent can read a handoff, because it's plain Markdown.",
+  },
+  {
+    q: "Can it really tell what a prompt will cost?",
+    a: "Not to the cent, and nothing can: the same request can cost many times more on one run than another. What Penny can tell you exactly is the minimum, because every message re-sends what the session has loaded. On top of that it shows a range learned from your own history on the same model. In a test on about 600 real prompts, roughly 3 in 4 landed inside it.",
   },
   {
     q: "Why are costs shown “at API prices” on a subscription?",
@@ -130,10 +149,10 @@ export default function Home() {
       </p>
 
       <section className="section" aria-labelledby="what-h">
-        <h2 id="what-h">Four questions, one command each</h2>
+        <h2 id="what-h">Five questions, one command each</h2>
         <div className="features">
           {FEATURES.map((f) => (
-            <article key={f.title} className="feature">
+            <article key={f.title} className={f.wide ? "feature wide" : "feature"}>
               <PixelIcon name={f.icon} size={28} />
               <h3>{f.title}</h3>
               <p>{f.body}</p>
@@ -159,6 +178,9 @@ export default function Home() {
             </code>
           </pre>
           <ul className="slash">
+            <li>
+              <code>/penny:estimate</code>
+            </li>
             <li>
               <code>/penny:usage</code>
             </li>

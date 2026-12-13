@@ -152,17 +152,28 @@ export function forecast(state: SessionState | undefined, table: ForecastTable |
     out.next = out.fresh;
     return out;
   }
-  const side = cold ? "cold" : "warm";
-  const own = table.multiples[state.model]?.[side];
-  const q = own ?? table.multiples["*"]?.[side] ?? table.multiples["*"]?.warm;
-  if (!q) return out;
+  // Prefer this model, and history from the same cache state. A cold message
+  // is a warm one plus re-loading the context, so warm history can stand in
+  // for missing cold history once that re-load cost is added.
+  const reload = cold ? floor - floorCost(state, false) : 0;
+  const options: [Quantiles | undefined, boolean, number][] = [
+    [table.multiples[state.model]?.[cold ? "cold" : "warm"], true, 0],
+    [cold ? table.multiples[state.model]?.warm : undefined, true, reload],
+    [table.multiples["*"]?.[cold ? "cold" : "warm"], false, 0],
+    [cold ? table.multiples["*"]?.warm : undefined, false, reload],
+  ];
+  const pick = options.find(([q]) => q);
+  if (!pick) return out;
+  const [q, own, extra] = pick as [Quantiles, boolean, number];
   const price = contextPrice(state.model, state.ctx);
+  const at = (m: number) => Math.max(m * price + extra, floor);
+  const after = cold && extra === 0 ? " after a break" : "";
   out.next = {
-    low: Math.max(q.p10 * price, floor),
-    typical: Math.max(q.p50 * price, floor),
-    high: Math.max(q.p90 * price, floor),
+    low: at(q.p10),
+    typical: at(q.p50),
+    high: at(q.p90),
     n: q.n,
-    basis: own ? `${q.n} past prompts on ${state.model}${cold ? " after a break" : ""}` : `${q.n} past prompts across your models`,
+    basis: own ? `${q.n} past prompts on ${state.model}${after}` : `${q.n} past prompts across your models${after}`,
   };
   return out;
 }

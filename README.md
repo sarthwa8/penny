@@ -108,6 +108,10 @@ penny estimate "add rate limiting to login"   # also prices the task for penny a
 
 See the [docs](https://penny-code.vercel.app/docs/#own-agent) for the full command list. A self-hosted team tier for pooled spend lives in [`cloud/`](cloud/README.md) (beta).
 
+## Feedback
+
+Penny is new, and what gets built next depends on what people actually hit. Tried it? [Leave two minutes of feedback](https://github.com/sarthwa8/penny/issues/new?template=feedback.yml), or [open an issue](https://github.com/sarthwa8/penny/issues) for bugs and ideas.
+
 ## Privacy
 
 No telemetry, no server, no account. Penny reads your agents' local session files and writes only to your project's `.penny/` folder, the instruction files you sync, and (if you install the extras) Claude Code's settings, after backing them up. The [Spend Explorer](https://penny-code.vercel.app/explorer/) reads files in your browser and uploads nothing.

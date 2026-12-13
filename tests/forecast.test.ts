@@ -105,6 +105,17 @@ describe("forecast", () => {
     expect(f.next!.typical).toBeCloseTo(contextPrice(OPUS, 200_000) * 4, 9);
   });
 
+  it("after a break with only warm history, adds the re-load cost to the warm range", () => {
+    const price100k = contextPrice(OPUS, 100_000);
+    const table = buildTable(Array.from({ length: 20 }, (_, i) => turn({ cost: price100k * (5 + i) })));
+    const cold = state({ lastReplyMs: now - 3 * 3600_000 });
+    const f = forecast(cold, table, now);
+    const reload = floorCost(cold, true) - floorCost(cold, false);
+    expect(f.next!.typical).toBeCloseTo(table.multiples[OPUS].warm!.p50 * contextPrice(OPUS, 200_000) + reload, 9);
+    expect(f.next!.high).toBeGreaterThan(f.next!.low);
+    expect(f.next!.basis).toBe(`20 past prompts on ${OPUS}`);
+  });
+
   it("uses first-prompt history for an empty session", () => {
     const table = buildTable(Array.from({ length: 20 }, () => turn({ ctx: 0, cost: 2 })));
     const f = forecast(state({ ctx: 0 }), table, now);
@@ -155,6 +166,11 @@ describe("sessionStateFromText", () => {
     const s = sessionStateFromText(TRANSCRIPT, "r")!;
     expect(s).toMatchObject({ model: OPUS, ctx: 51_005, cacheTtlMin: 60 });
     expect(s.lastReplyMs).toBe(Date.parse("2026-12-13T12:00:40Z"));
+  });
+
+  it("reads spaced JSON as well as Claude Code's compact form", () => {
+    const spaced = TRANSCRIPT.split("\n").map((l) => JSON.stringify(JSON.parse(l), null, 1).replace(/\n\s*/g, " ")).join("\n");
+    expect(sessionStateFromText(spaced, "r")?.ctx).toBe(51_005);
   });
 
   it("is undefined when there are no replies yet", () => {

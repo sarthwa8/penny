@@ -25,7 +25,8 @@ const isRealPrompt = (t: string) => t.trim().length > 0 && !t.trimStart().starts
 type Rec = Record<string, any>;
 function* records(text: string): Generator<Rec> {
   for (const line of text.split("\n")) {
-    if (!line.includes('"type":"assistant"') && !line.includes('"type":"user"')) continue;
+    // cheap pre-filter; tolerant of spaced JSON ("type": "user") as well as Claude Code's compact form
+    if (!line.includes('"assistant"') && !line.includes('"user"')) continue;
     try {
       yield JSON.parse(line);
     } catch {
@@ -209,14 +210,15 @@ export function loadAllTurns(): Turn[] {
 }
 
 const TABLE_FILE = () => path.join(PENNY_DIR, "forecast.json");
-const MAX_AGE_MS = 6 * 3600_000;
+const MAX_AGE_MS = 3600_000;
 
 /** The learned table, rebuilt from transcripts when missing, stale, or on request. */
 export function loadTable(opts: { refresh?: boolean; maxAgeMs?: number } = {}): ForecastTable {
   if (!opts.refresh) {
     try {
       const t = JSON.parse(fs.readFileSync(TABLE_FILE(), "utf8")) as ForecastTable;
-      if (t.version === 1 && Date.now() - Date.parse(t.builtAt) < (opts.maxAgeMs ?? MAX_AGE_MS)) return t;
+      // An empty table is never trusted: the user may have used Claude Code since it was built.
+      if (t.version === 1 && t.turns > 0 && Date.now() - Date.parse(t.builtAt) < (opts.maxAgeMs ?? MAX_AGE_MS)) return t;
     } catch {
       // missing or unreadable: rebuild
     }

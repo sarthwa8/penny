@@ -6,6 +6,11 @@ import { summarizeTranscript } from "../claudecode/transcript.js";
 import { forecast, type Band, type Forecast, type SessionState } from "./forecast.js";
 import { latestTranscriptFor, loadTable, readSessionState } from "./history.js";
 
+const tty = () => Boolean(process.stdout.isTTY);
+const dim = (s: string) => (tty() ? `\x1b[2m${s}\x1b[0m` : s);
+const bold = (s: string) => (tty() ? `\x1b[1m${s}\x1b[0m` : s);
+const warn = (s: string) => (tty() ? `\x1b[33m${s}\x1b[0m` : s);
+
 export function money(n: number): string {
   if (!Number.isFinite(n)) return "?";
   if (n > 0 && n < 0.01) return "<$0.01";
@@ -23,7 +28,8 @@ function duration(min: number): string {
   return `${Math.floor(h / 24)} days`;
 }
 
-const band = (b: Band) => `likely ${money(b.typical)} · range ${money(b.low)}–${money(b.high)}`;
+const band = (b: Band) =>
+  money(b.low) === money(b.high) ? `about ${money(b.typical)}` : `likely ${money(b.typical)} · range ${money(b.low)}–${money(b.high)}`;
 
 interface Target {
   transcript?: string;
@@ -61,18 +67,20 @@ export function runCost(opts: CostOpts): number {
     console.log(JSON.stringify({ transcript, model: state.model, contextTokens: state.ctx, spentUsd: spent, cold: f.cold, cacheMinutesLeft: f.minutesLeft ?? null, nextAtLeastUsd: f.floor }, null, 2));
     return 0;
   }
-  console.log(`Claude Code · ${path.basename(opts.cwd)} · ${state.model}`);
+  console.log("");
+  console.log(bold(`This Claude Code session`) + dim(` · ${path.basename(opts.cwd)} · ${state.model}`));
   console.log(`  Loaded now      ${tokens(state.ctx)} tokens`);
-  console.log(`  Spent so far    ${money(spent)} at API prices`);
-  console.log(`  Cache           ${cacheLine(f, state, now)}`);
-  console.log(`  Next message    at least ${money(f.floor)}`);
+  console.log(`  Spent so far    ${money(spent)} ${dim("at API prices")}`);
+  console.log(`  Cache           ${f.cold ? warn(cacheLine(f, state, now)) : cacheLine(f, state, now)}`);
+  console.log(`  Next message    ${bold(`at least ${money(f.floor)}`)}`);
   if (f.cold && state.ctx > 50_000) {
-    console.log(`\n  This session's cache has expired. A fresh session skips re-loading ${tokens(state.ctx)} tokens.`);
-    console.log(`  To keep the thread: penny handoff, then start a new session and run penny pickup.`);
+    console.log(warn(`\n  The cache has expired. A fresh session skips re-loading ${tokens(state.ctx)} tokens.`));
+    console.log(dim(`  To keep the thread: penny handoff, then start a new session and run penny pickup.`));
   } else if (!f.cold && f.minutesLeft !== undefined && f.minutesLeft <= 10 && state.ctx > 50_000) {
-    console.log(`\n  The cache expires in ${duration(f.minutesLeft)}. After that, the next message costs ~${money(forecast(state, undefined, state.lastReplyMs + state.cacheTtlMin * 60_000).floor)} just to re-load.`);
+    const later = forecast(state, undefined, state.lastReplyMs + state.cacheTtlMin * 60_000).floor;
+    console.log(warn(`\n  The cache expires in ${duration(f.minutesLeft)}. After that, the next message costs ${money(later)} just to re-load.`));
   }
-  console.log(`\n  What the next message will likely cost: penny estimate`);
+  console.log(dim(`\nWhat the next message will likely cost: penny estimate`));
   return 0;
 }
 
@@ -94,25 +102,26 @@ export function runForecast(opts: EstimateOpts): number {
     console.log("Use Claude Code for a while and run this again.");
     return 0;
   }
+  console.log("");
   if (state) {
-    console.log(`Next message in this session (${state.model}, ${tokens(state.ctx)} tokens loaded, cache ${f.cold ? "cold" : "warm"})`);
+    console.log(bold("Next message in this session") + dim(` · ${state.model} · ${tokens(state.ctx)} loaded · cache ${f.cold ? "cold" : "warm"}`));
     if (f.next) {
       console.log(`  ${band(f.next)}`);
-      console.log(`  never less than ${money(f.floor)} (re-sending what's loaded)`);
-      console.log(`  from ${f.next.basis}; the range covers 8 in 10 of them`);
+      console.log(`  never less than ${money(f.floor)} ${dim("(re-sending what's loaded)")}`);
+      console.log(dim(`  from ${f.next.basis}; the range covers 8 in 10 of them`));
     } else {
-      console.log(`  never less than ${money(f.floor)}; not enough history on this model for a range yet`);
+      console.log(`  never less than ${money(f.floor)} ${dim("· not enough history on this model for a range yet")}`);
     }
     console.log("");
   } else {
     console.log("No Claude Code session in this folder yet.\n");
   }
   if (f.fresh) {
-    console.log(`A fresh session's first message`);
+    console.log(bold("A fresh session's first message"));
     console.log(`  ${band(f.fresh)}`);
-    console.log(`  from ${f.fresh.basis}`);
+    console.log(dim(`  from ${f.fresh.basis}`));
   }
-  console.log(`\nWhat you type barely changes this. The model and how much the session has loaded drive the cost.`);
+  console.log(dim(`\nThe model and the session's size drive the cost, not the wording of your prompt.`));
   return 0;
 }
 

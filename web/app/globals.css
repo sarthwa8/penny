@@ -101,6 +101,8 @@ code { font-size: 0.86em; background: var(--raised); border: 1px solid var(--lin
 .feature:nth-child(-n + 2) { border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) { .feature:nth-child(odd) { border-right: 0; } .feature:not(:last-child) { border-bottom: 1px solid var(--line); } }
 .feature svg { margin-bottom: 8px; }
+.feature.wide { grid-column: 1 / -1; }
+.feature.wide p { max-width: 62ch; }
 .feature h3 { font-size: 18px; letter-spacing: -0.015em; }
 .feature p { color: var(--ink-2); font-size: 15px; max-width: 42ch; }
 .feature-cmd { justify-self: start; margin-top: 6px; color: var(--accent); background: var(--accent-wash); border-color: transparent; font-size: 13px; }

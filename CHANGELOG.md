@@ -6,16 +6,28 @@ All notable changes to Penny are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-- **1-hour cache writes are priced correctly** (2× input, not 1.25×). Claude Code writes almost all its cache to the 1-hour tier, so earlier versions under-reported its cost in every report and the Spend Explorer.
-- **Renamed to Penny** (npm `penny-code`, command `penny`) and repositioned as a companion to the coding agents you already use, rather than a replacement for them.
-- Plain `penny` now prints a one-screen overview. Penny's own agent moved to `penny agent` (same options: `--budget`, `--plan`, `-p`, `--resume`, …).
-- Website redesigned: minimal and dark, with a pixel-art penny; every product visual is a real screenshot of the tool. Removed the "Powered by Claude" byline everywhere.
+## [0.1.1] — 2026-12-13
 
 ### Added
 - **`penny cost`**: this Claude Code session right now: tokens loaded, spend, whether the prompt cache is still warm (and for how long), and the least the next message can cost.
 - **`penny estimate`**: the likely cost of the next message as a range learned from your own past prompts, separately per model, plus what a fresh session's first message costs. Backtested on about 600 real prompts (`scripts/backtest-estimate.ts`): roughly 3 in 4 land in the range. With a prompt, it also prints the old `penny agent` ceilings.
 - The `penny cc install` status line now shows the cache state, the minimum for the next message and the likely cost. Plugin: `/penny:cost`, `/penny:estimate`.
+
+### Fixed
+- **1-hour cache writes are priced correctly** (2× input, not 1.25×). Claude Code writes almost all its cache to the 1-hour tier, so earlier versions under-reported its cost in every report and the Spend Explorer.
+- `penny cc uninstall` now also removes the saved per-session budget, so the guard doesn't keep blocking tools after you uninstall. The overview shows when a budget is active.
+
+### Changed
+- New package description: Penny is the companion for your coding agents, not another agent. Removed the "Powered by Claude" byline everywhere, including the npm page.
+- Website redesigned: minimal and dark, with a pixel-art penny and an ASCII penny that turns with the cursor.
+
+## [0.1.0] — 2026-11-29
+
+First public release, published to npm as `penny-code` (the command is `penny`): a companion for the coding agents you already use.
+
+### Added
+- **Renamed to Penny** (npm `penny-code`, command `penny`) and repositioned as a companion to the coding agents you already use, rather than a replacement for them.
+- Plain `penny` now prints a one-screen overview. Penny's own agent moved to `penny agent` (same options: `--budget`, `--plan`, `-p`, `--resume`, …).
 - **Claude Code plugin** (`plugin/`, marketplace in `.claude-plugin/`): `/penny:overview`, `usage`, `blame`, `notes`, `handoff`, `pickup` and `budget` as slash commands, plus automatic handoffs, for people who use Claude Code in the desktop app or without a terminal.
 - **Blame and handoffs see files written through the shell.** Agents often create files with `cat > file <<'EOF'` or patch them with a Python `replace` script instead of their edit tools; those now count as edits.
 - `penny blame` with no file, or a file that doesn't exist, lists the files in the folder an AI edited.
@@ -26,11 +38,7 @@ All notable changes to Penny are documented here. The format follows
 - **`penny handoff` / `penny pickup --to claude|codex|gemini`**: cross-agent handoffs.
 - **Auto-handoffs for Claude Code**: `penny cc install` adds a SessionEnd hook that writes a handoff when a session that changed files ends.
 
-## [0.1.0] — 2026-11-29
-
-First public release, published to npm as `penny-code` (the command is `penny`).
-
-### Added
+### Also included: Penny's own agent
 - **Interactive coding agent** on the Claude Agent SDK: streaming output, permission prompts (allow once, always allow, deny with a reason), sessions with `--continue` and `--resume`, slash commands, and crash recovery.
 - **Live spend meter**: session spend, today's spend and a budget bar in the status line, plus each turn's cost inline.
 - **Budget governor**: `--budget` warns at 80%, gives the agent one wrap-up turn at 100%, then halts. A halt blocks every tool call *and* refuses new prompts until `/budget` raises the cap. The SDK's native hard stop sits at 130% as a backstop.

@@ -34,6 +34,7 @@ export function SiteFooter() {
         <nav aria-label="Footer">
           <Link href="/docs">Docs</Link>
           <Link href="/explorer">Spend Explorer</Link>
+          <a href={`${GITHUB}/issues/new?template=feedback.yml`}>Send feedback</a>
           <a href={`${GITHUB}/blob/main/CHANGELOG.md`}>Changelog</a>
           <a href={GITHUB}>GitHub</a>
         </nav>

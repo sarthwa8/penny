@@ -1,0 +1,37 @@
+name: Feedback
+description: You tried Penny. Tell us what worked and what didn't.
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for trying Penny. Two minutes here shapes what gets built next. Please don't paste prompts or code you'd rather keep private.
+  - type: dropdown
+    id: agents
+    attributes:
+      label: Which coding agents do you use?
+      multiple: true
+      options: [Claude Code (terminal), Claude Code (desktop app), Codex, Cursor, Gemini CLI, GitHub Copilot, Other]
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you use Penny?
+      multiple: true
+      options: [npx / npm in a terminal, Claude Code plugin, penny cc install (status line)]
+  - type: textarea
+    id: useful
+    attributes:
+      label: What was useful?
+  - type: textarea
+    id: confusing
+    attributes:
+      label: What was confusing, wrong or missing?
+  - type: textarea
+    id: estimate
+    attributes:
+      label: If you used penny estimate, did the real cost land in its range?
+      description: For example "said $0.40–$1.90, it cost $1.10".
+  - type: dropdown
+    id: keep
+    attributes:
+      label: Will you keep using it?
+      options: [Yes, Maybe, No]
