@@ -6,6 +6,18 @@ All notable changes to Penny are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-14
+
+### Added
+- **`penny feedback`** opens the website's feedback form with your Penny version filled in. No GitHub account needed. `--print` prints the link instead.
+
+### Fixed
+- **Forecasts after a break are more accurate.** Once the prompt cache has expired, the minimum is still a cache read, because about 1 in 5 messages after an hour-long break still hit the cache. The cost of re-loading the session is now shown on its own line in `penny cost` and `penny estimate`, in the status line (`cache cold · re-load ~$1.40`), and as `reloadUsd` in `--json`. On real Claude Code sessions this put 81% of after-a-break prompts inside the range, up from 56%.
+- `penny blame` shows session cost to the cent (`$0.59`, not `$0.6`).
+
+### Changed
+- The forecast's backtests on public data are in `scripts/backtest-external/`: about 80,000 prompts from 463 developers' real Claude Code sessions (SWE-chat), about 4 in 5 inside the range.
+
 ## [0.1.1] — 2026-12-13
 
 ### Added
@@ -71,5 +83,7 @@ First public release, published to npm as `penny-code` (the command is `penny`):
 - Sessions didn't set a permission mode, so the engine could start in `auto` mode, where a classifier approves tool calls and Penny's prompts never appear. Manual approval is now explicit.
 - The price table was out of date. It now covers Claude Opus 5.5 and 5, Sonnet 5.5 and 5, Haiku 5.5, and Fable 5.2 and 5.1, with their published cache-read rates.
 
-[Unreleased]: https://github.com/sarthwa8/penny/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/sarthwa8/penny/releases/tag/v0.1.0
+[Unreleased]: https://github.com/sarthwa8/penny/commits/main
+[0.1.2]: https://www.npmjs.com/package/penny-code/v/0.1.2
+[0.1.1]: https://www.npmjs.com/package/penny-code/v/0.1.1
+[0.1.0]: https://www.npmjs.com/package/penny-code/v/0.1.0
