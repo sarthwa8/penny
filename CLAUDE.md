@@ -9,7 +9,7 @@ Companion CLI for AI coding agents (usage, AI blame, shared notes, cross-agent h
 - Claude Code hooks must fail open and never exit 2.
 - Cost forecast (`src/forecast/`): `forecast.ts` is pure (floor + per-model range = context price × your usual multiple, warm/cold apart); `history.ts` reads transcripts and caches the learned table in `~/.penny/forecast.json`. Always show a range, never one number. The method was chosen by `scripts/backtest-estimate.ts`; re-run it before changing the predictor. Claude Code's cache is ~1 hour (writes tagged `ephemeral_1h`); 1-hour writes cost 2× input. After a break the guaranteed minimum stays a cache read (about 1 in 5 such messages still hit the cache); the re-load cost is `reload`, shown separately. `scripts/backtest-external/` checks the method on public data.
 - Agents often write files via the shell (`cat > f <<'EOF'`, Python `s.replace`); `src/agents/shellWrites.ts` turns those into edits. Keep it conservative: a missed write is fine, a wrong attribution isn't.
-- `plugin/` is the Claude Code plugin (slash commands + hooks); it shells out to `plugin/scripts/penny.sh`, which uses an installed `penny` or `npx penny-code@0`. Hooks there set `PENNY_HOOK=1` and must always exit 0.
+- `plugin/` is the Claude Code plugin (slash commands + hooks); it shells out to `plugin/scripts/penny.sh`, which uses an installed `penny` or `npx` with the exact package version (`PENNY_NPM`, pinned for Anthropic's plugin directory; `tests/plugin.test.ts` checks it matches package.json). Hooks there set `PENNY_HOOK=1` and must always exit 0.
 - Website screenshots are recorded with vhs against synthetic fixtures only — never real user sessions.
 
 ## Layering rules (enforce these)

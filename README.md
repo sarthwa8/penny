@@ -114,7 +114,7 @@ Penny is new, and what gets built next depends on what people actually hit. Trie
 
 ## Privacy
 
-No telemetry, no server, no account. Penny reads your agents' local session files and writes only to your project's `.penny/` folder, the instruction files you sync, and (if you install the extras) Claude Code's settings, after backing them up. The [Spend Explorer](https://penny-code.vercel.app/explorer/) reads files in your browser and uploads nothing.
+No telemetry, no server, no account. Penny reads your agents' local session files and writes only to your project's `.penny/` folder, the instruction files you sync, and (if you install the extras) Claude Code's settings, after backing them up. The [Analyze spend page](https://penny-code.vercel.app/explorer/) reads files in your browser and uploads nothing.
 
 ## How it's built
 
