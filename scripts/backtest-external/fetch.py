@@ -20,3 +20,12 @@ con.sql("""COPY (
   WHERE agent IN ('Claude Code', 'Codex')
 ) TO 'data/swechat_tokens.parquet' (FORMAT parquet)""")
 print("data ready")
+
+# public Codex logs that record plan-limit usage (limits_codex.py); about 900 MB
+from huggingface_hub import snapshot_download
+for d in ["basedlsg/codex-assistant-rollouts", "mucahitrtn/repro-agent-traces-claude-codex",
+          "build-small-hackathon/lost-found-desk-codex-traces", "build-small-hackathon/agent-trace-privacy-scrubber-codex-traces",
+          "build-small-hackathon/NeuroBait-Codex-Traces", "build-small-hackathon/best-man-speech-codex-traces",
+          "jdsouza/council-of-chuckles-codex-traces"]:
+    snapshot_download(d, repo_type="dataset", local_dir=f"data/codex_limits/{d.replace('/', '__')}", allow_patterns=["*.jsonl", "*.json"])
+print("codex limit logs ready")

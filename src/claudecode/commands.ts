@@ -24,6 +24,7 @@ import { guardDecision, hookOutput, renderStatusLine } from "./guard.js";
 import { pennyInstalled, installPenny, uninstallPenny } from "./settings.js";
 import { z } from "zod";
 import { statusForecast } from "../forecast/commands.js";
+import { limitSample, recordLimit } from "../limits/record.js";
 
 const GUARD_STATE = path.join(PENNY_DIR, "cc-guard.json");
 const GuardStateSchema = z.object({ warned: z.record(z.string(), z.number()) });
@@ -105,8 +106,10 @@ function summarizeSession(transcriptPath: string): TranscriptSummary | undefined
 
 export async function runCcStatusline(): Promise<number> {
   try {
-    const input = JSON.parse((await readStdin()) || "{}") as { transcript_path?: string };
+    const input = JSON.parse((await readStdin()) || "{}") as { transcript_path?: string } & Record<string, unknown>;
     const summary = input.transcript_path ? summarizeSession(input.transcript_path) : undefined;
+    // plan limits appear only here (Pro/Max/Ultra); note them for later
+    recordLimit(limitSample(input, summary?.costUsd ?? 0));
     let forecast;
     try {
       forecast = input.transcript_path ? statusForecast(input.transcript_path) : undefined;
