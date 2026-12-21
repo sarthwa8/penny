@@ -7,7 +7,7 @@
       "name": "penny",
       "source": "./plugin",
       "description": "Usage and limits, AI blame, shared project notes and handoffs as slash commands, plus automatic handoffs and an optional budget.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "homepage": "https://penny-code.vercel.app",
       "license": "MIT"
     }

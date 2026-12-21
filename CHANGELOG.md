@@ -6,6 +6,12 @@ All notable changes to Penny are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-21
+
+### Fixed
+- **Plan limits in the Claude desktop app.** The desktop app never runs a status line command, so Penny never saw your 5-hour and weekly use there, and couldn't show what a message takes of your limit. The plugin now passes those to Penny each time they move, and its row above the prompt shows the window, when it resets, the next message's share once learned, and when you'll run out at this pace.
+- The plugin's calls to Penny now use the right timeout option.
+
 ## [0.2.1] - 2026-12-21
 
 Penny now leads with one thing: what your next message will cost, before you send it.
