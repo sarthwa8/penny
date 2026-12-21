@@ -41,6 +41,15 @@ async function main(): Promise<void> {
   }
   const program = new Command();
 
+  // One line when a newer Penny is out, after the command's own output. Only
+  // for a person at a terminal: never in hooks, the status line or --json.
+  const argv = process.argv.slice(2);
+  if (process.stderr.isTTY && !process.env.PENNY_HOOK && !argv.includes("--json") && !["cc", "update", "agent", "demo"].includes(argv[0] ?? "")) {
+    const { updateNotice } = await import("./update.js");
+    const notice = updateNotice();
+    if (notice) process.on("exit", () => process.stderr.write(`\n\x1b[2m${notice}\x1b[0m\n`));
+  }
+
   program
     .name("penny")
     .description(PENNY_TAGLINE)
@@ -190,6 +199,23 @@ async function main(): Promise<void> {
         process.exit(runEstimate({ prompt, model, cwd: process.cwd(), maxTurns: opts.maxTurns, json: false }));
       }
       process.exit(code);
+    });
+
+  program
+    .command("update")
+    .description("update Penny: the npm package and the Claude Code plugin, whichever you have")
+    .action(async () => {
+      const { runUpdate } = await import("./update.js");
+      process.exit(runUpdate());
+    });
+
+  program
+    .command("accuracy")
+    .description("how right the cost estimates have been on your own history")
+    .option("--json", "machine-readable output")
+    .action(async (_opts, cmd) => {
+      const { runAccuracy } = await import("./forecast/commands.js");
+      process.exit(runAccuracy({ json: Boolean(cmd.optsWithGlobals().json) }));
     });
 
   program

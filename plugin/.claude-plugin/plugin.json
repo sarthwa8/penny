@@ -1,7 +1,7 @@
 {
   "name": "penny",
-  "version": "0.2.0",
-  "description": "Penny inside Claude Code: usage and limits, AI blame, shared project notes and handoffs as slash commands, plus automatic handoffs and an optional per-session budget.",
+  "version": "0.2.1",
+  "description": "What your next message will cost, before you send it: in dollars, or as a share of your Pro/Max limit. Plus usage, AI blame, shared notes and handoffs as slash commands.",
   "author": {
     "name": "sarthwa8",
     "url": "https://github.com/sarthwa8"

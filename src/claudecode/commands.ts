@@ -24,7 +24,8 @@ import { guardDecision, hookOutput, renderStatusLine } from "./guard.js";
 import { pennyInstalled, installPenny, uninstallPenny } from "./settings.js";
 import { z } from "zod";
 import { statusForecast } from "../forecast/commands.js";
-import { limitSample, recordLimit } from "../limits/record.js";
+import { limitSample, readLimitSamples, recordLimit } from "../limits/record.js";
+import { planView, type PlanView } from "../limits/plan.js";
 
 const GUARD_STATE = path.join(PENNY_DIR, "cc-guard.json");
 const GuardStateSchema = z.object({ warned: z.record(z.string(), z.number()) });
@@ -109,14 +110,29 @@ export async function runCcStatusline(): Promise<number> {
     const input = JSON.parse((await readStdin()) || "{}") as { transcript_path?: string } & Record<string, unknown>;
     const summary = input.transcript_path ? summarizeSession(input.transcript_path) : undefined;
     // plan limits appear only here (Pro/Max/Ultra); note them for later
-    recordLimit(limitSample(input, summary?.costUsd ?? 0));
+    const sample = limitSample(input, summary?.costUsd ?? 0);
+    recordLimit(sample);
     let forecast;
     try {
       forecast = input.transcript_path ? statusForecast(input.transcript_path) : undefined;
     } catch {
       // the forecast is a bonus; never let it break the status line
     }
-    const line = renderStatusLine(summary ?? { costUsd: 0, contextTokens: 0, unpricedModels: [] }, ccBudget(), { forecast });
+    // on a plan, lead with the limit, not dollars nobody is billed
+    let plan: PlanView | undefined;
+    try {
+      const usd = forecast?.likely !== undefined ? { low: forecast.low ?? 0, likely: forecast.likely, high: forecast.high ?? forecast.likely } : undefined;
+      plan = sample ? planView(sample, readLimitSamples(undefined, { tailBytes: 2_000_000 }), Date.now(), usd) : undefined;
+    } catch {
+      // same: a bonus
+    }
+    let update: string | undefined;
+    try {
+      update = (await import("../update.js")).availableUpdate();
+    } catch {
+      // never let the check touch the line
+    }
+    const line = renderStatusLine(summary ?? { costUsd: 0, contextTokens: 0, unpricedModels: [] }, ccBudget(), { forecast, plan, update });
     process.stdout.write(line + "\n");
   } catch {
     process.stdout.write("◆ penny\n");
@@ -158,7 +174,8 @@ export async function runCcHandoff(): Promise<number> {
     const s = parseClaudeSession(fs.readFileSync(input.transcript_path, "utf8"), input.transcript_path);
     const dir = input.cwd || s.cwd;
     if (!dir || s.edits.length === 0) return 0;
-    handoffFromSession(dir, s, "exit");
+    // the plugin and `penny cc install` may both run this hook: one note per session end
+    handoffFromSession(dir, s, "exit", undefined, { once: true });
   } catch {
     // fail open
   }

@@ -56,13 +56,13 @@ export default function Home() {
         <div className="hero-coin">
           <AsciiCoin />
         </div>
-        <h1>See what your coding agent will cost, before you send.</h1>
+        <h1>Know what your next message will cost, before you send it.</h1>
         <p className="lede">
-          Penny reads what Claude Code and Codex leave on your machine: what each session cost, which one wrote each line, and where it
-          stopped.
+          In dollars, or as a share of your Claude Pro or Max limit, right in Claude Code&apos;s status line. Learned from your own history,
+          and checked against it.
         </p>
         <div className="actions">
-          <CopyCommand command="npx penny-code" label="Copy the command that runs Penny" />
+          <CopyCommand command="npm i -g penny-code && penny cc install" label="Copy the command that installs Penny's status line" />
           <Link className="btn btn-plain" href="/docs">
             Docs
           </Link>
@@ -90,7 +90,10 @@ export default function Home() {
               <span className="dim">/plugin install</span> penny@penny
             </code>
           </pre>
-          <p className="statusline-demo" aria-label="Example status line">
+          <p className="statusline-demo" aria-label="Example status line on a Pro or Max plan">
+            <span className="y">◆ penny</span> 23% of 5h · resets 5:10pm · next ~2% (1–4%) · runs out ~3:40pm
+          </p>
+          <p className="statusline-demo" aria-label="Example status line on an API key">
             <span className="y">◆ penny</span> $2.73 session · ctx 175k · next ≥$0.04 · cache 49m · likely $0.71
           </p>
         </div>
@@ -100,21 +103,21 @@ export default function Home() {
         <h2 id="start-h">Get started</h2>
         <ol className="steps">
           <li>
-            <h3>Run it</h3>
-            <p>
-              <code>npx penny-code</code> in a project you&apos;ve used an agent on. Node.js 20 or newer.
-            </p>
-          </li>
-          <li>
             <h3>Install it</h3>
             <p>
-              <code>npm install -g penny-code</code> gives you the <code>penny</code> command.
+              <code>npm install -g penny-code</code> gives you the <code>penny</code> command. Node.js 20 or newer.
             </p>
           </li>
           <li>
-            <h3>Add it to Claude Code</h3>
+            <h3>Add the status line</h3>
             <p>
-              Optional: the plugin above, for slash commands and the status line.
+              <code>penny cc install</code>, then restart Claude Code. The estimate sits under every prompt from then on.
+            </p>
+          </li>
+          <li>
+            <h3>See how right it is</h3>
+            <p>
+              <code>penny accuracy</code> replays your own history and tells you how often the range held.
             </p>
           </li>
         </ol>

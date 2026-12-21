@@ -6,6 +6,21 @@ All notable changes to Penny are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+Penny now leads with one thing: what your next message will cost, before you send it.
+
+### Added
+- **On a Pro/Max plan, the status line speaks your limit**, not dollars: how much of the 5-hour window is used and when it resets, the next message as points of it once Penny has learned your rate, and when the window runs out at this pace. `penny estimate` and the plugin's row above the prompt say the same.
+- `penny accuracy`: replays your own history, estimating each past message from only the ones before it, and reports how often the range held, per model and for the last 30 days, and whether giving Penny the prompt helped.
+- `penny update`: updates the npm package and the Claude Code plugin, whichever you have. Penny checks npm once a day in the background (nothing about you is sent; `PENNY_NO_UPDATE_CHECK=1` turns it off) and says in the status line when a new version is out.
+
+### Fixed
+- With both the plugin and `penny cc install`, a session that ended left two identical handoff notes. Now it leaves one.
+
+### Updating from 0.1.x or 0.2.0
+Claude Code doesn't refresh plugin marketplaces by itself. Run `/plugin marketplace update penny` in Claude Code once, then update penny from `/plugin`; from 0.2.1 on, `penny update` does it.
+
 ## [0.2.0] — 2026-12-21
 
 ### Added

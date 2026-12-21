@@ -93,12 +93,26 @@ export function pickupPrompt(note: string): string {
   ].join("\n");
 }
 
-export function writeHandoff(cwd: string, h: HandoffInput): string {
+/**
+ * Write a handoff note. `once`: if this session already has a note for the
+ * same end time, keep it and write nothing. The automatic SessionEnd handoff
+ * can run twice (the plugin's hook and `penny cc install`'s), and both must
+ * not leave a note; creating the file exclusively settles even a tie.
+ */
+export function writeHandoff(cwd: string, h: HandoffInput, opts: { once?: boolean } = {}): string {
   const dir = handoffDir(cwd);
   fs.mkdirSync(dir, { recursive: true });
   const stamp = h.endedAt.toISOString().slice(0, 16).replace(/[:T]/g, "-");
   const short = (h.sessionId ?? "session").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
   let file = path.join(dir, `${stamp}-${short}.md`);
+  if (opts.once) {
+    try {
+      fs.writeFileSync(file, buildHandoff(h), { encoding: "utf8", flag: "wx" });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    }
+    return file;
+  }
   for (let n = 2; fs.existsSync(file); n++) file = path.join(dir, `${stamp}-${short}-${n}.md`);
   fs.writeFileSync(file, buildHandoff(h), "utf8");
   return file;

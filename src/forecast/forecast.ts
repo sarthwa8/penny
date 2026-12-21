@@ -185,6 +185,8 @@ export function forecast(
   table: ForecastTable | undefined,
   nowMs = Date.now(),
   prompt?: string,
+  /** The prompt's word factor when it's known but the text isn't (replaying history). */
+  words?: number,
 ): Forecast {
   if (!state) return { cold: false, floor: 0, fresh: table && freshBand(table, "*") };
   const cold = isCold(state, nowMs);
@@ -206,7 +208,7 @@ export function forecast(
   // is a warm one plus re-loading the context, so warm history can stand in
   // for missing cold history once that re-load cost is added.
   const reload = cold ? (reloadCost ?? 0) - floor : 0;
-  const k = prompt?.trim() && table.wordMultiples ? wordFactor(prompt) : undefined;
+  const k = !table.wordMultiples ? undefined : words ?? (prompt?.trim() ? wordFactor(prompt) : undefined);
   const m = k ? table.wordMultiples! : table.multiples;
   const options: [Quantiles | undefined, boolean, number][] = [
     [m[state.model]?.[cold ? "cold" : "warm"], true, 0],
