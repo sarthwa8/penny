@@ -6,6 +6,14 @@ All notable changes to Penny are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-21
+
+### Added
+- **The estimate follows your prompt's wording.** `penny estimate "your prompt"` prices that exact message: a quick question lands lower, "refactor every handler and run the tests" higher. On developers the model never saw, the range was about 20% narrower and just as reliable (78% in range). The model is learned from public data and runs locally; Penny keeps a number per past prompt, never the text.
+- **The next hour.** `penny estimate` also shows what another hour of steady work here will likely cost.
+- **Live cost hint in `penny agent`**, after the cursor, updated when you pause typing.
+- **Claude Code plugin:** the next message's likely cost above the prompt, and the price of each message you send in the status line.
+
 ## [0.1.2] — 2026-12-14
 
 ### Added

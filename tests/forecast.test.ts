@@ -213,3 +213,40 @@ describe("status line", () => {
     expect(line).toContain("cache cold · re-load ~$1.90");
   });
 });
+
+describe("the prompt's wording", () => {
+  const state: SessionState = { model: OPUS, repo: "r", ctx: 100_000, lastReplyMs: 0, cacheTtlMin: 60 };
+  // 40 past prompts: what each cost, and how its wording read (×0.5 … ×2)
+  const past = Array.from({ length: 40 }, (_, i) => {
+    const words = [0.5, 1, 1, 2][i % 4];
+    return turn({ cost: 0.5 * words * (1 + (i % 5) / 10), words });
+  });
+  const table = buildTable(past);
+
+  it("learns a second table with the wording divided out", () => {
+    expect(table.wordMultiples?.[OPUS]?.warm?.n).toBe(40);
+    // what's left once the wording is known spreads less than the raw costs
+    const raw = table.multiples[OPUS]!.warm!;
+    const left = table.wordMultiples![OPUS]!.warm!;
+    expect(left.p90 / left.p10).toBeLessThan(raw.p90 / raw.p10);
+  });
+
+  it("prices a sweeping change above a greeting, and keeps the same minimum", () => {
+    const hello = forecast(state, table, 1000, "Hello, Claude");
+    const big = forecast(state, table, 1000, "implement auth across the whole codebase, with tests, and run them");
+    expect(big.next!.typical).toBeGreaterThan(hello.next!.typical * 2.5);
+    expect(big.floor).toBe(hello.floor);
+    expect(big.next!.words).toBeGreaterThan(1);
+  });
+
+  it("without a prompt is the usual forecast, and ignores whitespace", () => {
+    const plain = forecast(state, table, 1000);
+    expect(plain.next!.words).toBeUndefined();
+    expect(forecast(state, table, 1000, "   ").next).toEqual(plain.next);
+  });
+
+  it("is ignored by a table learned before words were kept", () => {
+    const { wordMultiples: _drop, ...old } = table;
+    expect(forecast(state, old, 1000, "fix everything").next).toEqual(forecast(state, old, 1000).next);
+  });
+});

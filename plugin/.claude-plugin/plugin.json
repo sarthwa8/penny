@@ -1,10 +1,21 @@
 {
   "name": "penny",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Penny inside Claude Code: usage and limits, AI blame, shared project notes and handoffs as slash commands, plus automatic handoffs and an optional per-session budget.",
-  "author": { "name": "sarthwa8", "url": "https://github.com/sarthwa8" },
+  "author": {
+    "name": "sarthwa8",
+    "url": "https://github.com/sarthwa8"
+  },
   "homepage": "https://penny-code.vercel.app",
   "repository": "https://github.com/sarthwa8/penny",
   "license": "MIT",
-  "keywords": ["usage", "blame", "handoff", "memory", "budget", "codex"]
+  "keywords": [
+    "usage",
+    "blame",
+    "handoff",
+    "memory",
+    "budget",
+    "codex"
+  ],
+  "types": "./types/index.d.ts"
 }

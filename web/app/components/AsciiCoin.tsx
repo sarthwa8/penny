@@ -15,8 +15,8 @@ import { useEffect, useRef } from "react";
 const RAMP = " .:-=+*#%@";
 const THICK = 0.12;
 const DOME = 0.45; // how curved the faces look
-const CELL_W = 6; // css px per character
-const CELL_H = 10;
+const CELL_W = 5; // css px per character
+const CELL_H = 8;
 
 // 9x9 stamps, "#" = raised relief.
 const FRONT = [
@@ -51,13 +51,24 @@ function engraved(bitmap: string[], u: number, v: number): boolean {
 }
 
 // brightness 0..1 -> colour, dark copper -> accent -> pale highlight
-function palette(steps: number): string[] {
-  const stops: [number, number[]][] = [
+// "paper" keeps every shade dark enough to read on a light page
+const STOPS: Record<"night" | "paper", [number, number[]][]> = {
+  night: [
     [0, [70, 42, 26]],
     [0.45, [166, 102, 58]],
     [0.75, [217, 146, 90]],
     [1, [255, 226, 196]],
-  ];
+  ],
+  paper: [
+    [0, [88, 44, 18]],
+    [0.45, [140, 66, 24]],
+    [0.75, [184, 92, 36]],
+    [1, [216, 124, 58]],
+  ],
+};
+
+function palette(steps: number, tone: "night" | "paper"): string[] {
+  const stops = STOPS[tone];
   const out: string[] = [];
   for (let i = 0; i < steps; i++) {
     const t = i / (steps - 1);
@@ -72,7 +83,7 @@ function palette(steps: number): string[] {
   return out;
 }
 
-export function AsciiCoin() {
+export function AsciiCoin({ tone = "night" }: { tone?: "night" | "paper" }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -83,7 +94,7 @@ export function AsciiCoin() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hover = window.matchMedia("(hover: hover)").matches;
     const LEVELS = 24;
-    const colors = palette(LEVELS);
+    const colors = palette(LEVELS, tone);
     const font = getComputedStyle(canvas).fontFamily || "monospace";
 
     let cols = 0;
@@ -115,9 +126,12 @@ export function AsciiCoin() {
       sinA[i] = Math.sin((i / NA) * Math.PI * 2);
     }
 
-    // soft light from the upper left, no specular glint
+    // soft key light from the upper left, plus a glint that sweeps across the
+    // metal as the coin turns (Blinn-Phong, viewer looking down -z)
     const Ln = Math.hypot(-0.4, 0.5, 0.8);
     const lx = -0.4 / Ln, ly = 0.5 / Ln, lz = 0.8 / Ln;
+    const Hn = Math.hypot(lx, ly, lz + 1);
+    const hx = lx / Hn, hy = ly / Hn, hz = (lz + 1) / Hn;
 
     const draw = (theta: number, phi: number) => {
       depth.fill(0);
@@ -150,7 +164,8 @@ export function AsciiCoin() {
         if (ooz <= depth[i]) return;
         depth[i] = ooz;
         const diff = Math.max(0, nx1 * lx + ny2 * ly + nz2 * lz);
-        light[i] = Math.min(1, 0.16 + albedo * 0.78 * diff);
+        const spec = Math.pow(Math.max(0, nx1 * hx + ny2 * hy + nz2 * hz), 28);
+        light[i] = Math.min(1, 0.14 + albedo * 0.7 * diff + spec * 0.55 * albedo);
       };
 
       const h = THICK / 2;
@@ -192,28 +207,41 @@ export function AsciiCoin() {
 
     resize();
 
-    let theta = 0.3;
+    // it arrives edge-on and spins into place once
+    let theta = reduced ? 0.3 : -Math.PI * 2.5;
     let phi = -0.15;
-    let tTheta = theta;
+    let tTheta = 0.3;
     let tPhi = phi;
     let raf = 0;
     let running = false;
     let visible = true;
     let lastMove = -1e9;
-    let restTheta = theta;
+    let restTheta = 0.3;
+    let spin = 0; // whole turns added by sent prompts
+    let dragging = false;
+    let dragX = 0;
+    let vel = 0; // rad per frame, from a flick
 
     const tick = (t: number) => {
       running = false;
       if (!visible) return;
-      if (!hover) {
-        tTheta = t * 0.0007;
+      if (dragging) {
+        // the finger holds it
+      } else if (Math.abs(vel) > 0.002) {
+        // a flick: coast and slow down, then settle where it stopped
+        theta += vel;
+        vel *= 0.955;
+        tTheta = restTheta = theta - spin;
+        lastMove = t;
+      } else if (!hover) {
+        tTheta = restTheta + Math.sin(t * 0.0006) * 0.5;
         tPhi = -0.15 + Math.sin(t * 0.0005) * 0.1;
       } else if (t - lastMove > 2500) {
         // the mouse is resting: sway gently around where it left the coin
         tTheta = restTheta + Math.sin((t - lastMove) * 0.0009) * 0.35;
       }
-      theta += (tTheta - theta) * 0.1;
-      phi += (tPhi - phi) * 0.1;
+      if (!dragging) theta += (tTheta + spin - theta) * 0.055;
+      phi += (tPhi - phi) * 0.08;
       draw(theta, phi);
       start();
     };
@@ -223,12 +251,38 @@ export function AsciiCoin() {
       raf = requestAnimationFrame(tick);
     };
 
+    const onDown = (e: PointerEvent) => {
+      dragging = true;
+      dragX = e.clientX;
+      vel = 0;
+      canvas.setPointerCapture(e.pointerId);
+      start();
+    };
+    const onDrag = (e: PointerEvent) => {
+      if (!dragging) return;
+      const d = ((e.clientX - dragX) / canvas.clientWidth) * Math.PI * 1.6;
+      dragX = e.clientX;
+      theta += d;
+      vel = vel * 0.5 + d * 0.5;
+      start();
+    };
+    const onUp = () => {
+      dragging = false;
+      restTheta = tTheta = theta - spin;
+      lastMove = performance.now();
+    };
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse" || dragging || Math.abs(vel) > 0.002) return;
       tTheta = (e.clientX / window.innerWidth - 0.5) * Math.PI * 2 + 0.3;
       tPhi = (e.clientY / window.innerHeight - 0.5) * 0.8 - 0.15;
       restTheta = tTheta;
       lastMove = performance.now();
+      start();
+    };
+
+    // a prompt sent in the box below spends the coin: it flips over
+    const onSend = () => {
+      spin += Math.PI * 2;
       start();
     };
 
@@ -245,6 +299,11 @@ export function AsciiCoin() {
     io.observe(canvas);
     if (!reduced) {
       window.addEventListener("pointermove", onMove, { passive: true });
+      canvas.addEventListener("pointerdown", onDown);
+      canvas.addEventListener("pointermove", onDrag);
+      canvas.addEventListener("pointerup", onUp);
+      canvas.addEventListener("pointercancel", onUp);
+      window.addEventListener("penny:send", onSend);
       start();
     }
     // the mono font may load after the first frame
@@ -257,8 +316,13 @@ export function AsciiCoin() {
       ro.disconnect();
       io.disconnect();
       window.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onDrag);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("penny:send", onSend);
     };
-  }, []);
+  }, [tone]);
 
-  return <canvas ref={ref} className="ascii-coin" aria-hidden="true" />;
+  return <canvas ref={ref} className="ascii-coin" aria-hidden="true" title="Drag to spin" />;
 }

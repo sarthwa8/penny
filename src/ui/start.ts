@@ -7,6 +7,8 @@ import { render } from "ink";
 import { AgentSession, type Effort, type SessionLike } from "../session/agentSession.js";
 import { gitBranch } from "../git.js";
 import { App, setSessionLister } from "./App.js";
+import { loadTable } from "../forecast/history.js";
+import { buildTable, contextPrice } from "../forecast/forecast.js";
 import {
   upsertSession,
   sessionsForCwd,
@@ -177,6 +179,8 @@ export async function startRepl(opts: ReplOptions): Promise<void> {
           : [];
       },
       initialPrompt: pickup?.prompt ? { label: "(continuing the latest handoff)", text: pickup.prompt } : undefined,
+      // a day-old table is fine for a hint; rebuilding reads every transcript
+      loadForecast: () => loadTable({ maxAgeMs: 24 * 3600_000 }),
     });
 
   // Swap to a resumed session: dispose the current one, rebuild against the
@@ -224,6 +228,12 @@ export async function startDemo(opts: { cwd: string; stepDelayMs?: number }): Pr
       onResume: () => {},
       demo: true,
       project: project.commands,
+      // the demo never reads your history: a made-up one, like its sessions
+      loadForecast: () =>
+        buildTable([
+          ...Array.from({ length: 40 }, (_, i) => ({ ts: i, repo: "demo", model: DEMO_MODEL, ctx: 60_000, cold: false, cost: contextPrice(DEMO_MODEL, 60_000) * (6 + (i % 10) * 3) })),
+          ...Array.from({ length: 30 }, (_, i) => ({ ts: i, repo: "demo", model: DEMO_MODEL, ctx: 0, cold: false, cost: 0.12 + (i % 10) * 0.03 })),
+        ]),
       onBudgetHalted: () => {
         const file = project.writeHandoffNow("budget");
         return file ? [`Handoff written to ${path.relative(demoDir, file)} (demo: in a temp folder). Next time: penny pickup`] : [];

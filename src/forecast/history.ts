@@ -7,6 +7,8 @@ import { claudeDir } from "../agents/claude.js";
 import { costUSD, resolveRate, usageFromApi } from "../cost/pricing.js";
 import { PENNY_DIR } from "../config/paths.js";
 import { buildTable, type ForecastTable, type SessionState, type Turn } from "./forecast.js";
+import { wordFactor } from "./words.js";
+import { buildHourTable, hourSamples, type HourSample, type SessionLog } from "./nextHour.js";
 
 const DEFAULT_TTL_MIN = 60;
 
@@ -64,7 +66,7 @@ export function turnsFromSession(text: string, repo: string, subagentTexts: stri
       const p = promptText(msg.content);
       if (!p || !isRealPrompt(p)) continue;
       const cold = Number.isFinite(lastReply) && ts - lastReply >= ttl * 60_000;
-      cur = { ts, repo, model: "", ctx, cold, cost: 0 };
+      cur = { ts, repo, model: "", ctx, cold, cost: 0, words: wordFactor(p) };
       turns.push(cur);
       continue;
     }
@@ -101,6 +103,38 @@ export function turnsFromSession(text: string, repo: string, subagentTexts: stri
     }
   }
   return turns.filter((t) => t.model && t.cost > 0);
+}
+
+/** When a session spent what: every model call and real prompt, with subagent calls as cost only. */
+export function logFromSession(text: string, subagentTexts: string[] = []): SessionLog {
+  const log: SessionLog = { calls: [], prompts: [] };
+  const read = (t: string, sub: boolean) => {
+    const seen = new Set<string>();
+    for (const o of records(t)) {
+      const msg = o.message;
+      const ts = Date.parse(o.timestamp ?? "");
+      if (!msg || !Number.isFinite(ts) || (o.isSidechain && !sub)) continue;
+      if (o.type === "user") {
+        const p = sub || o.isMeta ? undefined : promptText(msg.content);
+        if (p && isRealPrompt(p)) log.prompts.push(ts);
+        continue;
+      }
+      if (o.type !== "assistant" || !msg.usage) continue;
+      if (msg.id) {
+        if (seen.has(msg.id)) continue;
+        seen.add(msg.id);
+      }
+      const model = String(msg.model ?? "");
+      if (!resolveRate(model)) continue;
+      const u = usageFromApi(msg.usage);
+      const ctx = sub ? 0 : u.inputTokens + (u.cacheReadTokens ?? 0) + (u.cacheWriteTokens ?? 0);
+      log.calls.push({ ts, cost: costUSD(model, u), ctx, model });
+    }
+  };
+  read(text, false);
+  for (const t of subagentTexts) read(t, true);
+  log.calls.sort((a, b) => a.ts - b.ts);
+  return log;
 }
 
 /** The live session's state from its transcript (only the tail is needed). */
@@ -170,15 +204,36 @@ export function readSessionState(transcript: string): SessionState | undefined {
   }
 }
 
-/** Every past turn on this machine, oldest first. */
-export function loadAllTurns(): Turn[] {
+function subagentTexts(transcript: string): string[] {
+  const dir = path.join(path.dirname(transcript), path.basename(transcript, ".jsonl"), "subagents");
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((n) => n.endsWith(".jsonl"))
+      .map((n) => fs.readFileSync(path.join(dir, n), "utf8"));
+  } catch {
+    return []; // no subagents
+  }
+}
+
+export function readSessionLog(transcript: string): SessionLog | undefined {
+  try {
+    return logFromSession(fs.readFileSync(transcript, "utf8"), subagentTexts(transcript));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every past turn and hour of work on this machine; turns oldest first. */
+export function loadHistory(): { turns: Turn[]; hours: HourSample[] } {
   const root = path.join(claudeDir(), "projects");
   const out: Turn[] = [];
+  const hours: HourSample[] = [];
   let projects: string[] = [];
   try {
     projects = fs.readdirSync(root);
   } catch {
-    return out;
+    return { turns: out, hours };
   }
   for (const proj of projects) {
     const dir = path.join(root, proj);
@@ -189,24 +244,18 @@ export function loadAllTurns(): Turn[] {
       continue;
     }
     for (const name of names) {
-      const subDir = path.join(dir, path.basename(name, ".jsonl"), "subagents");
-      let subs: string[] = [];
       try {
-        subs = fs
-          .readdirSync(subDir)
-          .filter((n) => n.endsWith(".jsonl"))
-          .map((n) => fs.readFileSync(path.join(subDir, n), "utf8"));
-      } catch {
-        // no subagents
-      }
-      try {
-        out.push(...turnsFromSession(fs.readFileSync(path.join(dir, name), "utf8"), proj, subs));
+        const file = path.join(dir, name);
+        const text = fs.readFileSync(file, "utf8");
+        const subs = subagentTexts(file);
+        out.push(...turnsFromSession(text, proj, subs));
+        hours.push(...hourSamples(logFromSession(text, subs)));
       } catch {
         // unreadable transcript: skip
       }
     }
   }
-  return out.sort((a, b) => a.ts - b.ts);
+  return { turns: out.sort((a, b) => a.ts - b.ts), hours };
 }
 
 const TABLE_FILE = () => path.join(PENNY_DIR, "forecast.json");
@@ -218,12 +267,13 @@ export function loadTable(opts: { refresh?: boolean; maxAgeMs?: number } = {}): 
     try {
       const t = JSON.parse(fs.readFileSync(TABLE_FILE(), "utf8")) as ForecastTable;
       // An empty table is never trusted: the user may have used Claude Code since it was built.
-      if (t.version === 1 && t.turns > 0 && Date.now() - Date.parse(t.builtAt) < (opts.maxAgeMs ?? MAX_AGE_MS)) return t;
+      if (t.version === 3 && t.turns > 0 && Date.now() - Date.parse(t.builtAt) < (opts.maxAgeMs ?? MAX_AGE_MS)) return t;
     } catch {
       // missing or unreadable: rebuild
     }
   }
-  const table = buildTable(loadAllTurns());
+  const { turns, hours } = loadHistory();
+  const table: ForecastTable = { ...buildTable(turns), hour: buildHourTable(hours) };
   try {
     fs.mkdirSync(PENNY_DIR, { recursive: true });
     fs.writeFileSync(TABLE_FILE(), JSON.stringify(table));

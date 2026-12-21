@@ -172,7 +172,7 @@ async function main(): Promise<void> {
 
   program
     .command("estimate [prompt]")
-    .description("what the next message will likely cost, learned from your own history per model")
+    .description("what the next message will likely cost, from your own history per model and, given the prompt, its wording")
     .option("--session <transcript>", "a specific Claude Code transcript (.jsonl)")
     .option("--refresh", "re-learn from your transcripts now")
     .option("-m, --model <model>", "with a prompt: model to price for penny agent", config.defaultModel)
@@ -182,7 +182,7 @@ async function main(): Promise<void> {
       const { runForecast } = await import("./forecast/commands.js");
       // -m and --json are also root options, so read them merged with globals.
       const g = cmd.optsWithGlobals();
-      const code = runForecast({ cwd: process.cwd(), session: opts.session, refresh: opts.refresh, json: Boolean(g.json) });
+      const code = runForecast({ cwd: process.cwd(), session: opts.session, refresh: opts.refresh, json: Boolean(g.json), prompt });
       if (prompt && !g.json) {
         const { runEstimate } = await import("./reports.js");
         console.log("\nIf you ran this task with penny agent instead:");
