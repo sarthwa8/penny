@@ -1,6 +1,6 @@
 {
   "name": "penny",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Penny inside Claude Code: usage and limits, AI blame, shared project notes and handoffs as slash commands, plus automatic handoffs and an optional per-session budget.",
   "author": {
     "name": "sarthwa8",

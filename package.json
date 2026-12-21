@@ -1,6 +1,6 @@
 {
   "name": "penny-code",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "The companion for your AI coding agents: usage and limits, AI blame, one set of project notes for every agent, and handoffs between Claude Code, Codex and others.",
   "type": "module",
   "license": "MIT",
