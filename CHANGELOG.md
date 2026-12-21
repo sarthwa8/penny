@@ -13,6 +13,7 @@ All notable changes to Penny are documented here. The format follows
 - **The next hour.** `penny estimate` also shows what another hour of steady work here will likely cost.
 - **Live cost hint in `penny agent`**, after the cursor, updated when you pause typing.
 - **Claude Code plugin:** the next message's likely cost above the prompt, and the price of each message you send in the status line.
+- **Plan limits, recorded.** For Pro, Max and Ultra subscribers, Penny's status line notes how much of the 5-hour and weekly limits is used, next to what the session cost, in `~/.penny/limits.jsonl`. Nothing is shown yet: once there's enough, estimates can be given as a share of your limit instead of dollars. Local only, no prompt text.
 
 ## [0.1.2] — 2026-12-14
 
