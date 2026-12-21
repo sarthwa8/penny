@@ -31,6 +31,8 @@ npm install -g penny-code
 penny cc install          # adds the status line to Claude Code; penny cc uninstall removes it
 ```
 
+Using the Claude desktop app? It doesn't run status line commands, so add the plugin instead: `/plugin marketplace add sarthwa8/penny`, then `/plugin install penny@penny`. Its row above the prompt shows the same numbers.
+
 Then restart Claude Code. Everything stays on your machine: Penny reads the session files Claude Code already keeps, and never stores what you type.
 
 ## How right is it?

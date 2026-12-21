@@ -8,7 +8,7 @@
 # exit 0 on any failure, and the budget guard skips itself entirely (no Node
 # start-up on every tool call) unless a budget is actually set.
 
-PENNY_NPM="penny-code@0.2.1"
+PENNY_NPM="penny-code@0.2.2"
 
 if [ "$PENNY_HOOK" = "1" ]; then
   if [ "$1 $2" = "cc guard" ] && [ -z "$PENNY_CC_BUDGET" ] && ! grep -qs '"claudeCodeBudgetUsd"' "$HOME/.penny/config.json"; then

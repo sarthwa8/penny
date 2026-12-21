@@ -1,6 +1,6 @@
 {
   "name": "penny",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "What your next message will cost, before you send it: in dollars, or as a share of your Pro/Max limit. Plus usage, AI blame, shared notes and handoffs as slash commands.",
   "author": {
     "name": "sarthwa8",
