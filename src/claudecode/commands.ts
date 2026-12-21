@@ -158,7 +158,8 @@ export async function runCcHandoff(): Promise<number> {
     const s = parseClaudeSession(fs.readFileSync(input.transcript_path, "utf8"), input.transcript_path);
     const dir = input.cwd || s.cwd;
     if (!dir || s.edits.length === 0) return 0;
-    handoffFromSession(dir, s, "exit");
+    // the plugin and `penny cc install` may both run this hook: one note per session end
+    handoffFromSession(dir, s, "exit", undefined, { once: true });
   } catch {
     // fail open
   }

@@ -163,3 +163,22 @@ describe("status line fitting", async () => {
     expect(narrow).toEqual(["$0.2790 session", "▓▓▓▓▓▓▓▓ 112% of $0.25 · halted"]);
   });
 });
+
+describe("automatic handoff runs twice", () => {
+  it("leaves one note for the same session end", async () => {
+    const { writeHandoff, listHandoffs } = await import("../src/handoff.js");
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "penny-ho-"));
+    const h = { reason: "exit" as const, task: "t", sessionId: "abc12345", model: "m", turns: 1, costUsd: 0, endedAt: new Date(0),
+      activity: { filesChanged: ["a.ts"], filesRead: [], commands: [], toolCounts: {}, contextTokens: 0, lastAgentText: "" } };
+    const a = writeHandoff(dir, h, { once: true });
+    const b = writeHandoff(dir, h, { once: true });
+    expect(a).toBe(b);
+    expect(listHandoffs(dir)).toHaveLength(1);
+    // a manual handoff still adds its own
+    writeHandoff(dir, h);
+    expect(listHandoffs(dir)).toHaveLength(2);
+  });
+});

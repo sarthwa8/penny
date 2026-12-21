@@ -11,7 +11,7 @@ import { latestOpenHandoff, markPickedUp, pickupPrompt, writeHandoff, type Hando
 import { gitSnapshot } from "./git.js";
 import { compactTokens } from "./usage.js";
 
-export function handoffFromSession(dir: string, s: AgentSessionInfo, reason: HandoffReason, note?: string): string {
+export function handoffFromSession(dir: string, s: AgentSessionInfo, reason: HandoffReason, note?: string, opts: { once?: boolean } = {}): string {
   const changed = [...new Set(s.edits.map((e) => (path.isAbsolute(e.file) ? path.relative(dir, e.file) || e.file : e.file)))];
   return writeHandoff(dir, {
     reason,
@@ -33,7 +33,7 @@ export function handoffFromSession(dir: string, s: AgentSessionInfo, reason: Han
     endedAt: new Date(s.lastAt || Date.now()),
     note,
     git: gitSnapshot(dir),
-  });
+  }, opts);
 }
 
 /** "today", "yesterday", "12 days ago" — how long ago `iso` was, by calendar day. */
