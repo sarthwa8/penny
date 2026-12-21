@@ -51,6 +51,7 @@ code { font-size: 0.86em; background: var(--raised); border: 1px solid var(--lin
 .nav .gh { color: var(--ink); border: 1px solid var(--line-strong); border-radius: 8px; padding: 5px 12px; }
 .nav .gh:hover { border-color: var(--ink-3); }
 @media (max-width: 640px) { .nav .hide-narrow, .nav .long { display: none; } .nav { gap: 16px; } }
+@media (max-width: 420px) { .wordmark span { display: none; } .nav { gap: 14px; } }
 
 /* buttons + command */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 500 14px var(--sans); padding: 10px 16px; border-radius: 8px; border: 1px solid transparent; text-decoration: none; cursor: pointer; }
@@ -66,9 +67,22 @@ code { font-size: 0.86em; background: var(--raised); border: 1px solid var(--lin
 
 /* hero */
 .hero { padding: 56px 0 48px; display: grid; justify-items: center; text-align: center; gap: 18px; }
-.hero-coin { margin: -16px 0 0; }
-.ascii-coin { display: block; width: 380px; height: 290px; font-family: var(--mono); }
-@media (max-width: 640px) { .ascii-coin { width: 280px; height: 214px; } }
+.hero-coin { margin: -16px 0 0; position: relative; }
+/* a warm glow the coin sits in, and its shadow on the floor */
+.hero-coin::before { content: ""; position: absolute; inset: 8% 14%; border-radius: 50%; background: radial-gradient(closest-side, rgba(217, 146, 90, 0.16), rgba(217, 146, 90, 0.05) 60%, transparent); filter: blur(18px); z-index: -1; }
+.hero-coin::after { content: ""; position: absolute; left: 50%; bottom: -2%; width: 46%; height: 7%; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), transparent); z-index: -1; }
+.ascii-coin { display: block; width: 420px; height: 320px; font-family: var(--mono); cursor: grab; touch-action: pan-y; }
+.ascii-coin:active { cursor: grabbing; }
+@media (max-width: 640px) { .ascii-coin { width: 300px; height: 228px; } }
+
+/* one entrance, on load: the coin spins in (JS) while the words rise once */
+@media (prefers-reduced-motion: no-preference) {
+  .hero > :not(.hero-coin) { animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .hero > h1 { animation-delay: 0.25s; }
+  .hero > .lede { animation-delay: 0.38s; }
+  .hero > .actions { animation-delay: 0.5s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+}
 .hero h1 { font-size: clamp(36px, 5.4vw, 60px); letter-spacing: -0.045em; line-height: 1.04; max-width: 15em; }
 .hero .lede { font-size: 18px; color: var(--ink-2); max-width: 34em; }
 .hero .actions { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: center; }
@@ -97,6 +111,39 @@ code { font-size: 0.86em; background: var(--raised); border: 1px solid var(--lin
 .caption { margin-top: 12px; font-size: 13px; color: var(--ink-3); text-align: center; }
 .works { margin-top: 56px; text-align: center; color: var(--ink-3); font-size: 15px; }
 .works strong { color: var(--ink-2); font-weight: 500; }
+
+/* homepage: coin-and-code wallpaper, fixed behind the page (a fixed element,
+   not background-attachment, so iOS Safari keeps it still too) */
+.wall { position: fixed; inset: 0; z-index: -1; background: #000 repeat 0 0 / 240px auto; pointer-events: none;
+  -webkit-mask-image: radial-gradient(70% 55% at 50% 28%, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.5) 55%, #000 95%); mask-image: radial-gradient(70% 55% at 50% 28%, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.5) 55%, #000 95%); }
+
+/* five questions, each with its real output as text */
+.explainer { padding-top: 24px; }
+.explainer > h2 { font-size: clamp(26px, 3vw, 34px); text-align: center; }
+.explainer > .sub { margin-top: 10px; color: var(--ink-3); text-align: center; font-size: 15px; }
+.plates { margin-top: 32px; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.plate { background: var(--bg); padding: 28px; display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr); gap: 32px; align-items: start; min-width: 0; }
+.plate h3 { font-size: 20px; letter-spacing: -0.02em; line-height: 1.2; }
+.plate p { margin-top: 10px; color: var(--ink-2); font-size: 15px; }
+/* output keeps its real line breaks; a long line scrolls inside the box */
+.plate pre { margin: 0; min-width: 0; background: var(--term); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; font: 12.5px/1.7 var(--mono); color: var(--ink-2); white-space: pre; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.plate pre b { color: var(--ink); font-weight: 600; }
+.plate pre i { font-style: normal; color: var(--ink-3); }
+.plate pre em { font-style: normal; color: var(--accent); font-weight: 600; }
+.plate pre .ps { color: var(--ink-3); }
+.plate pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* a soft copper light follows the pointer across the plates */
+.plate { position: relative; transition: background-color 0.3s; }
+.plate::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(217, 146, 90, 0.07), transparent 60%); }
+.plate:hover::before { opacity: 1; }
+.plate > * { position: relative; }
+.plate pre { transition: border-color 0.3s; }
+.plate:hover pre { border-color: rgba(217, 146, 90, 0.28); }
+@media (max-width: 860px) {
+  .plate { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 22px 18px; }
+  .plate pre { font-size: 12px; padding: 14px; }
+}
 
 /* sections */
 .section { padding-top: 120px; }

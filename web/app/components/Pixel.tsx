@@ -35,7 +35,7 @@ export function PixelArt({ rows, palette, size, title, className }: { rows: stri
   );
 }
 
-const COIN = [
+export const COIN = [
   "................",
   "....DDDDDDDD....",
   "...DDLLLLLLDD...",
@@ -54,7 +54,7 @@ const COIN = [
   "................",
 ];
 
-const COIN_PALETTE: Palette = { D: "#7a3d17", L: "#e7a463", h: "#ffd8a8", C: "#c4773a", K: "#4a220a" };
+export const COIN_PALETTE: Palette = { D: "#7a3d17", L: "#e7a463", h: "#ffd8a8", C: "#c4773a", K: "#4a220a" };
 
 export function PixelCoin({ size = 24, title }: { size?: number; title?: string }) {
   return <PixelArt rows={COIN} palette={COIN_PALETTE} size={size} title={title} />;

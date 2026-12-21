@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { summarizeTranscript } from "../claudecode/transcript.js";
 import { forecast, type Band, type Forecast, type SessionState } from "./forecast.js";
-import { latestTranscriptFor, loadTable, readSessionState } from "./history.js";
+import { latestTranscriptFor, loadTable, readSessionLog, readSessionState } from "./history.js";
+import { lastHourSpend, nextHour } from "./nextHour.js";
 
 const tty = () => Boolean(process.stdout.isTTY);
 const dim = (s: string) => (tty() ? `\x1b[2m${s}\x1b[0m` : s);
@@ -87,15 +88,27 @@ export function runCost(opts: CostOpts): number {
 
 export interface EstimateOpts extends CostOpts {
   refresh?: boolean;
+  /** The message about to be sent: its wording moves the range too. */
+  prompt?: string;
+}
+
+/** "×2.1 your usual prompt" in words a person reads. */
+export function wordingNote(k: number): string {
+  if (k >= 1.15) return `worded like a bigger job than your usual prompt (×${k.toFixed(1)})`;
+  if (k <= 0.87) return `worded like a smaller job than your usual prompt (×${k.toFixed(1)})`;
+  return "worded like your usual prompt";
 }
 
 export function runForecast(opts: EstimateOpts): number {
-  const { state } = target(opts.cwd, opts.session);
+  const { transcript, state } = target(opts.cwd, opts.session);
   const table = loadTable({ refresh: opts.refresh });
   const now = Date.now();
-  const f = forecast(state, table, now);
+  const prompt = opts.prompt?.trim() || undefined;
+  const f = forecast(state, table, now, prompt);
+  const log = transcript ? readSessionLog(transcript) : undefined;
+  const hour = state && log && table.hour ? nextHour(state.model, state.ctx, lastHourSpend(log, now), table.hour) : undefined;
   if (opts.json) {
-    console.log(JSON.stringify({ model: state?.model ?? null, contextTokens: state?.ctx ?? 0, cold: f.cold, atLeastUsd: f.floor, reloadUsd: f.reload ?? null, next: f.next ?? null, freshSession: f.fresh ?? null, learnedFrom: table.turns }, null, 2));
+    console.log(JSON.stringify({ model: state?.model ?? null, contextTokens: state?.ctx ?? 0, cold: f.cold, atLeastUsd: f.floor, reloadUsd: f.reload ?? null, next: f.next ?? null, nextHour: hour ?? null, freshSession: f.fresh ?? null, learnedFrom: table.turns }, null, 2));
     return 0;
   }
   if (table.turns === 0) {
@@ -105,16 +118,23 @@ export function runForecast(opts: EstimateOpts): number {
   }
   console.log("");
   if (state) {
-    console.log(bold("Next message in this session") + dim(` · ${state.model} · ${tokens(state.ctx)} loaded · cache ${f.cold ? "cold" : "warm"}`));
+    console.log(bold(prompt ? "This message in this session" : "Next message in this session") + dim(` · ${state.model} · ${tokens(state.ctx)} loaded · cache ${f.cold ? "cold" : "warm"}`));
     if (f.next) {
       console.log(`  ${band(f.next)}`);
       if (f.reload !== undefined) console.log(`  re-loading what's loaded costs about ${money(f.reload)} ${dim(`(as little as ${money(f.floor)} if the cache survived)`)}`);
       else console.log(`  never less than ${money(f.floor)} ${dim("(re-sending what's loaded)")}`);
+      if (f.next.words) console.log(`  ${wordingNote(f.next.words)}`);
       console.log(dim(`  from ${f.next.basis}; the range covers 8 in 10 of them`));
     } else {
       console.log(`  never less than ${money(f.floor)} ${dim("· not enough history on this model for a range yet")}`);
     }
     console.log("");
+    if (hour) {
+      console.log(bold("If you keep working here for another hour"));
+      console.log(`  ${band(hour)} ${dim("in total")}`);
+      console.log(dim(`  assumes no break over 30 min · from ${hour.basis}`));
+      console.log("");
+    }
   } else {
     console.log("No Claude Code session in this folder yet.\n");
   }
@@ -123,7 +143,7 @@ export function runForecast(opts: EstimateOpts): number {
     console.log(`  ${band(f.fresh)}`);
     console.log(dim(`  from ${f.fresh.basis}`));
   }
-  console.log(dim(`\nThe model and the session's size drive the cost, not the wording of your prompt.`));
+  if (!prompt && f.next) console.log(dim(`\nFor the message you're about to send: penny estimate "your prompt"`));
   return 0;
 }
 

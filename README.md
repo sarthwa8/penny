@@ -37,7 +37,7 @@ npx penny-code            # one-screen overview for the current project
 |---|---|
 | `penny` | Overview: this week's usage per agent, sessions in this project, open handoffs, note sync state, next steps. |
 | `penny cost` | This Claude Code session right now: tokens loaded, spend, whether the prompt cache is still warm, and **the least your next message can cost**. |
-| `penny estimate` | **What your next message will likely cost**, as a range learned from your own past prompts on the same model, plus what a fresh session would cost. |
+| `penny estimate ["prompt"]` | **What your next message will likely cost**, as a range learned from your own past prompts on the same model, plus what a fresh session would cost. Give it the prompt and the range follows its wording too. |
 | `penny usage` | Tokens per agent, the last five hours, the heaviest session, and **Codex plan limits with time to reset**. Costs at API prices as a yardstick. |
 | `penny blame <file>` | **Which AI session wrote each line, and the prompt behind it.** Works on code written before you installed Penny. `file:10-40` for line by line. |
 | `penny memory add "…"` | One set of project notes, written into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot instructions inside a managed block. `penny memory check` fails CI on drift. |
@@ -103,7 +103,7 @@ npx penny-code demo                  # scripted tour on the real budget engine, 
 export ANTHROPIC_API_KEY=sk-ant-...
 penny agent --budget 1               # interactive, capped at $1
 penny agent -p "summarize src/" --budget 0.25 --json
-penny estimate "add rate limiting to login"   # also prices the task for penny agent
+penny estimate "add rate limiting to login"   # priced for its wording; also prices the task for penny agent
 ```
 
 See the [docs](https://penny-code.vercel.app/docs/#own-agent) for the full command list. A self-hosted team tier for pooled spend lives in [`cloud/`](cloud/README.md) (beta).

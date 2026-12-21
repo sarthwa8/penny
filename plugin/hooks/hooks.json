@@ -1,10 +1,14 @@
 {
-  "description": "Penny: automatic handoff notes when a session that changed files ends, and an optional per-session budget guard (off until you set a budget with /penny:budget).",
+  "description": "Penny: automatic handoff notes when a session that changed files ends, and an optional per-session budget guard (off until you set a budget with /penny:budget), plus Penny's cost estimate above the prompt and the price of each message you send.",
   "hooks": {
     "SessionEnd": [
       {
         "hooks": [
-          { "type": "command", "command": "PENNY_HOOK=1 bash \"${CLAUDE_PLUGIN_ROOT}/scripts/penny.sh\" cc handoff", "timeout": 60 }
+          {
+            "type": "command",
+            "command": "PENNY_HOOK=1 bash \"${CLAUDE_PLUGIN_ROOT}/scripts/penny.sh\" cc handoff",
+            "timeout": 60
+          }
         ]
       }
     ],
@@ -12,9 +16,16 @@
       {
         "matcher": "*",
         "hooks": [
-          { "type": "command", "command": "PENNY_HOOK=1 bash \"${CLAUDE_PLUGIN_ROOT}/scripts/penny.sh\" cc guard", "timeout": 10 }
+          {
+            "type": "command",
+            "command": "PENNY_HOOK=1 bash \"${CLAUDE_PLUGIN_ROOT}/scripts/penny.sh\" cc guard",
+            "timeout": 10
+          }
         ]
       }
     ]
-  }
+  },
+  "modules": [
+    "./estimate.tsx"
+  ]
 }

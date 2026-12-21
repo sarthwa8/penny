@@ -15,6 +15,11 @@ import { QuestionPrompt } from "./QuestionPrompt.js";
 import { runCommand, type ProjectCommands } from "../commands.js";
 import { isUnpriced, formatUSD } from "../cost/pricing.js";
 import { PENNY_NAME, PENNY_VERSION } from "../version.js";
+import { promptHint } from "../forecast/promptHint.js";
+
+/** How long typing must pause before the cost hint updates. */
+const HINT_PAUSE_MS = 600;
+import type { ForecastTable } from "../forecast/forecast.js";
 
 type Mode = "idle" | "busy" | "permission" | "question";
 
@@ -40,6 +45,10 @@ export interface AppProps {
   onBudgetHalted?: () => string[];
   /** Sent once on mount, shown in the transcript as `label`. */
   initialPrompt?: { label: string; text: string };
+  /** Learned cost history for the hint after the cursor; loaded after the first frame. */
+  loadForecast?: () => ForecastTable | undefined;
+  /** How long this session's prompt cache lives, in minutes. */
+  cacheTtlMin?: number;
 }
 
 export function App(props: AppProps): React.ReactElement {
@@ -60,6 +69,27 @@ export function App(props: AppProps): React.ReactElement {
   const [runCost, setRunCost] = useState(0);
   const [budget, setBudget] = useState(session.budgetStatus());
   const [contextTokens, setContextTokens] = useState(0);
+  const [lastReplyMs, setLastReplyMs] = useState(NaN);
+  const [forecastTable, setForecastTable] = useState<ForecastTable | undefined>(undefined);
+  // The hint prices what you've typed once you pause, so the number doesn't
+  // flicker with every key; until then it keeps the last estimate.
+  const [settledInput, setSettledInput] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSettledInput(input), HINT_PAUSE_MS);
+    return () => clearTimeout(t);
+  }, [input]);
+  useEffect(() => {
+    if (!props.loadForecast) return;
+    const t = setTimeout(() => {
+      try {
+        setForecastTable(props.loadForecast?.());
+      } catch {
+        // no history: the hint shows only the certain minimum
+      }
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [permission, setPermission] = useState<PermissionRequest | null>(null);
   const [permSelected, setPermSelected] = useState(0);
@@ -129,6 +159,7 @@ export function App(props: AppProps): React.ReactElement {
           break;
         case "turn-complete":
           setStreaming("");
+          setLastReplyMs(Date.now());
           // Attribute the turn's cost inline so spend is felt per action.
           if (!isUnpriced(modelRef.current) && e.turnCostUsd > 0) {
             pushItem("cost", `— ${formatUSD(e.turnCostUsd)} this turn`);
@@ -325,6 +356,19 @@ export function App(props: AppProps): React.ReactElement {
   const composerActive = mode === "idle" || mode === "busy";
   const unpriced = isUnpriced(model);
 
+  const hint =
+    mode === "idle" && !isUnpriced(model) && input.trim()
+      ? promptHint({
+          text: settledInput,
+          model,
+          ctx: contextTokens,
+          lastReplyMs,
+          cacheTtlMin: props.cacheTtlMin ?? 5,
+          table: forecastTable,
+          budgetLeftUsd: budget ? Math.max(0, budget.limitUsd - budget.spentUsd) : undefined,
+        })
+      : undefined;
+
   return (
     <Box flexDirection="column">
       <Static items={items}>
@@ -393,6 +437,12 @@ export function App(props: AppProps): React.ReactElement {
                     : "ask anything, or /help"
             }
           />
+          {hint && (
+            <Text color={hint.warn ? "yellow" : "gray"} dimColor={!hint.warn}>
+              {"   "}
+              {hint.text}
+            </Text>
+          )}
         </Box>
       )}
     </Box>

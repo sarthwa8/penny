@@ -11,8 +11,15 @@
 // The range is "context price × your usual multiple", where context price =
 // tokens loaded × the model's cache-read rate. Backtested on ~600 real prompts:
 // rank correlation ~0.52, ~74% of prompts inside the p10–p90 range.
+//
+// Given the prompt's text, the multiple also follows its wording (words.ts):
+// past multiples are divided by their own prompts' word factors, and the range
+// is those leftovers × this prompt's factor. On SWE-chat users the model never
+// saw: same 78% in range, ~20% narrower, rank correlation 0.67 → 0.71.
 
 import { resolveRate } from "../cost/pricing.js";
+import type { HourTable } from "./nextHour.js";
+import { wordFactor } from "./words.js";
 
 export interface Turn {
   ts: number;
@@ -23,6 +30,8 @@ export interface Turn {
   /** True when the prompt arrived after the prompt cache had expired. */
   cold: boolean;
   cost: number;
+  /** wordFactor() of the prompt; the text itself is never kept. */
+  words?: number;
 }
 
 export interface Quantiles {
@@ -33,13 +42,17 @@ export interface Quantiles {
 }
 
 export interface ForecastTable {
-  version: 1;
+  version: 3;
   builtAt: string;
   turns: number;
   /** Cost multiples for follow-up prompts, by model then warm/cold, plus pooled "*". */
   multiples: Record<string, { warm?: Quantiles; cold?: Quantiles }>;
+  /** The same, each divided by its prompt's word factor (for forecasts given the prompt). */
+  wordMultiples?: Record<string, { warm?: Quantiles; cold?: Quantiles }>;
   /** Cost of a session's first prompt, by repo, plus pooled "*". */
   firstPrompt: Record<string, Quantiles>;
+  /** Multiples for an hour of steady work (nextHour.ts). */
+  hour?: HourTable;
 }
 
 export interface SessionState {
@@ -60,6 +73,8 @@ export interface Band {
   n: number;
   /** What the range was learned from, e.g. "155 past prompts on claude-opus-5-5". */
   basis: string;
+  /** When the prompt was given: how its wording moved the estimate (×1 = your usual). */
+  words?: number;
 }
 
 export interface Forecast {
@@ -95,8 +110,20 @@ export function contextPrice(model: string, ctx: number): number {
   return (ctx * (resolveRate(model)?.cacheRead ?? 0)) / 1e6;
 }
 
+type Pools = Record<string, { warm: number[]; cold: number[] }>;
+function quantileTable(pools: Pools): ForecastTable["multiples"] {
+  const out: ForecastTable["multiples"] = {};
+  for (const [k, v] of Object.entries(pools)) {
+    const warm = quantilesOf(v.warm);
+    const cold = quantilesOf(v.cold);
+    if (warm || cold) out[k] = { ...(warm && { warm }), ...(cold && { cold }) };
+  }
+  return out;
+}
+
 export function buildTable(turns: Turn[], now = new Date()): ForecastTable {
-  const mult: Record<string, { warm: number[]; cold: number[] }> = {};
+  const mult: Pools = {};
+  const byWords: Pools = {};
   const first: Record<string, number[]> = {};
   for (const t of turns) {
     if (t.ctx === 0) {
@@ -107,20 +134,27 @@ export function buildTable(turns: Turn[], now = new Date()): ForecastTable {
     const price = contextPrice(t.model, t.ctx);
     if (price <= 0) continue;
     const r = t.cost / price;
-    for (const key of [t.model, "*"]) (mult[key] ??= { warm: [], cold: [] })[t.cold ? "cold" : "warm"].push(r);
+    const side = t.cold ? "cold" : "warm";
+    for (const key of [t.model, "*"]) {
+      (mult[key] ??= { warm: [], cold: [] })[side].push(r);
+      if (t.words) (byWords[key] ??= { warm: [], cold: [] })[side].push(r / t.words);
+    }
   }
-  const multiples: ForecastTable["multiples"] = {};
-  for (const [k, v] of Object.entries(mult)) {
-    const warm = quantilesOf(v.warm);
-    const cold = quantilesOf(v.cold);
-    if (warm || cold) multiples[k] = { ...(warm && { warm }), ...(cold && { cold }) };
-  }
+  const multiples = quantileTable(mult);
+  const wordMultiples = quantileTable(byWords);
   const firstPrompt: ForecastTable["firstPrompt"] = {};
   for (const [k, v] of Object.entries(first)) {
     const q = quantilesOf(v);
     if (q) firstPrompt[k] = q;
   }
-  return { version: 1, builtAt: now.toISOString(), turns: turns.length, multiples, firstPrompt };
+  return {
+    version: 3,
+    builtAt: now.toISOString(),
+    turns: turns.length,
+    multiples,
+    ...(Object.keys(wordMultiples).length && { wordMultiples }),
+    firstPrompt,
+  };
 }
 
 export function isCold(state: SessionState, nowMs: number): boolean {
@@ -142,7 +176,16 @@ function freshBand(table: ForecastTable, repo: string): Band | undefined {
   return { low: q.p10, typical: q.p50, high: q.p90, n: q.n, basis: `${q.n} first prompts ${own ? "in this repo" : "across your repos"}` };
 }
 
-export function forecast(state: SessionState | undefined, table: ForecastTable | undefined, nowMs = Date.now()): Forecast {
+/**
+ * The next message's cost. With `prompt`, the range follows its wording too;
+ * without, it's what your prompts in this spot usually cost.
+ */
+export function forecast(
+  state: SessionState | undefined,
+  table: ForecastTable | undefined,
+  nowMs = Date.now(),
+  prompt?: string,
+): Forecast {
   if (!state) return { cold: false, floor: 0, fresh: table && freshBand(table, "*") };
   const cold = isCold(state, nowMs);
   // The guaranteed minimum is a cache read even when cold: on real sessions
@@ -163,16 +206,18 @@ export function forecast(state: SessionState | undefined, table: ForecastTable |
   // is a warm one plus re-loading the context, so warm history can stand in
   // for missing cold history once that re-load cost is added.
   const reload = cold ? (reloadCost ?? 0) - floor : 0;
+  const k = prompt?.trim() && table.wordMultiples ? wordFactor(prompt) : undefined;
+  const m = k ? table.wordMultiples! : table.multiples;
   const options: [Quantiles | undefined, boolean, number][] = [
-    [table.multiples[state.model]?.[cold ? "cold" : "warm"], true, 0],
-    [cold ? table.multiples[state.model]?.warm : undefined, true, reload],
-    [table.multiples["*"]?.[cold ? "cold" : "warm"], false, 0],
-    [cold ? table.multiples["*"]?.warm : undefined, false, reload],
+    [m[state.model]?.[cold ? "cold" : "warm"], true, 0],
+    [cold ? m[state.model]?.warm : undefined, true, reload],
+    [m["*"]?.[cold ? "cold" : "warm"], false, 0],
+    [cold ? m["*"]?.warm : undefined, false, reload],
   ];
   const pick = options.find(([q]) => q);
   if (!pick) return out;
   const [q, own, extra] = pick as [Quantiles, boolean, number];
-  const price = contextPrice(state.model, state.ctx);
+  const price = contextPrice(state.model, state.ctx) * (k ?? 1);
   const at = (m: number) => Math.max(m * price + extra, floor);
   const after = cold && extra === 0 ? " after a break" : "";
   out.next = {
@@ -182,6 +227,7 @@ export function forecast(state: SessionState | undefined, table: ForecastTable |
     high: at(q.p90),
     n: q.n,
     basis: own ? `${q.n} past prompts on ${state.model}${after}` : `${q.n} past prompts across your models${after}`,
+    ...(k && { words: k }),
   };
   return out;
 }

@@ -2,61 +2,11 @@ import Link from "next/link";
 import { CopyCommand } from "./components/CopyCommand";
 import { GITHUB } from "./components/Chrome";
 import { PixelCoin } from "./components/Pixel";
-import { Answers, type Answer } from "./components/Answers";
 import { AsciiCoin } from "./components/AsciiCoin";
+import { Explainer } from "./components/Explainer";
+import { wallpaper } from "./components/wallpaper";
 
-const ANSWERS: Answer[] = [
-  {
-    id: "estimate",
-    q: "What will my next message cost?",
-    body: "The least it can cost, from what the session has loaded, and a likely range learned from your own past prompts on the same model.",
-    cmd: "penny estimate",
-    src: "/screens/estimate.png",
-    w: 1020,
-    h: 330,
-    alt: "penny estimate in a Claude Code session with 175k tokens loaded: the next message will likely cost $0.71, within a range of $0.35 to $1.46 and never less than $0.04, learned from 128 past prompts on the same model. A fresh session's first message is likely $0.26.",
-  },
-  {
-    id: "blame",
-    q: "Which session wrote this code?",
-    body: "Each AI-written line of a file, grouped by the session that wrote it, with the prompt behind it and what that session cost.",
-    cmd: "penny blame src/orders.ts",
-    src: "/screens/blame.png",
-    w: 1100,
-    h: 300,
-    alt: "penny blame on src/orders.ts reports how many lines trace back to AI sessions, grouped by session with the prompt that produced them.",
-  },
-  {
-    id: "usage",
-    q: "What did each agent use this week?",
-    body: "Sessions, tokens and cost for Claude Code and Codex, and how close Codex is to its 5-hour and weekly limits.",
-    cmd: "penny usage",
-    src: "/screens/usage.png",
-    w: 960,
-    h: 470,
-    alt: "penny usage lists Claude Code with 6 sessions and 7.9 million tokens, and Codex with its 5-hour limit 64% used and weekly limit 23% used.",
-  },
-  {
-    id: "memory",
-    q: "How do I give every agent the same rules?",
-    body: "Write a rule once. Penny adds it to CLAUDE.md, AGENTS.md and the other instruction files your agents read.",
-    cmd: 'penny memory add "use pnpm, never npm"',
-    src: "/screens/memory.png",
-    w: 1020,
-    h: 200,
-    alt: "penny memory add saves the note \"use pnpm, never npm\" and writes it to CLAUDE.md for Claude Code and AGENTS.md for Codex, OpenCode, Cursor and more.",
-  },
-  {
-    id: "overview",
-    q: "Where did the last session stop?",
-    body: "This project at a glance: recent sessions, an open handoff for the next agent to pick up, and what to do next.",
-    cmd: "penny",
-    src: "/screens/overview.png",
-    w: 1020,
-    h: 500,
-    alt: "Running penny in a project shows this week's usage for Claude Code and Codex, the sessions in this project, whether there is an open handoff or shared notes, and suggested next steps.",
-  },
-];
+const WALL = wallpaper();
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
@@ -100,7 +50,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
 
 export default function Home() {
   return (
-    <div className="page">
+    <div className="page home">
+      <div className="wall" aria-hidden="true" style={{ backgroundImage: WALL }} />
       <section className="hero">
         <div className="hero-coin">
           <AsciiCoin />
@@ -118,10 +69,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="answers-sec" aria-label="What Penny answers">
-        <Answers items={ANSWERS} />
-        <p className="caption">Real output, run on a sample project.</p>
-      </section>
+      <Explainer />
 
       <p className="works">
         Works alongside <strong>Claude Code</strong>, <strong>Codex</strong>, OpenCode, Cursor, Gemini CLI and GitHub Copilot.
