@@ -2,8 +2,8 @@
 <h1 align="center">Penny</h1>
 
 <p align="center">
-  <strong>The companion for your AI coding agents.</strong><br>
-  See what Claude Code and Codex used, which lines they wrote and why, keep every agent on the same project notes, and hand work between them.
+  <strong>Know what your next message will cost before you send it.</strong><br>
+  In dollars, or as a share of your Claude Pro/Max limit. Learned from your own history, and checked against it.
 </p>
 <p align="center">
   <a href="https://penny-code.vercel.app/">Website</a> ·
@@ -17,38 +17,65 @@
   <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-13704a">
 </p>
 
-<p align="center">
-  <img src="web/public/screens/overview.png" alt="Running penny in a project: this week's usage for Claude Code and Codex, sessions in this project, handoff and project-note state and next steps." width="820">
-</p>
-
 ---
 
-Coding agents are very good at the work and not very good at telling you about it afterwards. How close are you to your plan's limit? Which of these lines did an agent write, and what were you asking for at the time? Why does every agent need to be told "we use pnpm" separately? Where did the last session leave off?
+Every message to a coding agent re-sends the whole session, so the same "fix the test" can cost a cent or a dollar, or 1% or 6% of your plan's 5-hour window. Claude Code doesn't tell you which until it's spent. Penny does, in Claude Code's status line, before you hit Enter:
 
-Penny answers those from the session files your agents already keep on your machine. It isn't another coding agent: you keep using Claude Code, Codex, Cursor or whatever you like.
-
-```bash
-npx penny-code            # one-screen overview for the current project
+```text
+On a Pro/Max plan:   ◆ penny · ▓▓░░░░░░ 23% of 5h resets 5:10pm · next ~2% (1%–4%) · runs out ~3:40pm at this pace
+On an API key:       ◆ penny · $1.84 session · ctx 171k · next ≥$0.03 · cache 48m · likely $0.57
 ```
 
-## What it does
+```bash
+npm install -g penny-code
+penny cc install          # adds the status line to Claude Code; penny cc uninstall removes it
+```
+
+Then restart Claude Code. Everything stays on your machine: Penny reads the session files Claude Code already keeps, and never stores what you type.
+
+## How right is it?
+
+Run `penny accuracy`. It replays your own history: each past message is estimated from only the ones before it, then compared with what it actually cost.
+
+```text
+  76% landed inside the range (aim: 8 in 10)
+  usually within ×2.2 of the likely cost
+  the "never less than" minimum held 100% of the time
+  Giving Penny your prompt (penny estimate "…") tightened the miss from ×2.6 to ×2.2.
+```
+
+On public data, about 80,000 prompts from 463 developers' real Claude Code sessions, 4 in 5 landed inside the range ([how it was tested](scripts/backtest-external/README.md)). It's always a range, never one number: the same request can cost many times more on one run than another, and a single number would be wrong most of the time.
+
+### How it works
+
+- **The minimum is exact.** Penny reads how much the session has loaded from the transcript. Every message pays at least that much again (as a cheap cache read), so the next one can't cost less.
+- **The likely range is yours.** Penny learns how much more than that minimum your messages usually cost, separately for each model: on Opus a prompt typically costs far more, relative to the session, than on Sonnet.
+- **The wording counts a little.** Give it the prompt (`penny estimate "add auth to every route"`) and the range shifts with how big the job reads. That explains about 7% of the variation, so the range moves but stays wide.
+- **The cache matters a lot.** After about an hour away, Claude Code's cache expires and the next message pays full price to re-load the whole session. The status line counts the minutes down.
+- **On a plan**, Penny records your 5-hour and weekly use from the status line and learns how much of the window a dollar of work takes for you. Until it has a few sessions of that, it shows the dollar estimate at API prices.
+
+## Updating
+
+```bash
+penny update              # updates the npm package and the Claude Code plugin, whichever you have
+```
+
+Penny checks once a day whether a new version is out (one plain request to npm, nothing about you; `PENNY_NO_UPDATE_CHECK=1` turns it off) and says so in the status line. Claude Code doesn't refresh plugin marketplaces by itself, so if you use the plugin without `penny update`, run `/plugin marketplace update penny` in Claude Code.
+
+## Also in the box
+
+Penny started as a companion for coding agents, and these still work. The estimate is the point; these are extras.
 
 | Command | What you get |
 |---|---|
-| `penny` | Overview: this week's usage per agent, sessions in this project, open handoffs, note sync state, next steps. |
-| `penny cost` | This Claude Code session right now: tokens loaded, spend, whether the prompt cache is still warm, and **the least your next message can cost**. |
-| `penny estimate ["prompt"]` | **What your next message will likely cost**, as a range learned from your own past prompts on the same model, plus what a fresh session would cost. Give it the prompt and the range follows its wording too. |
-| `penny usage` | Tokens per agent, the last five hours, the heaviest session, and **Codex plan limits with time to reset**. Costs at API prices as a yardstick. |
-| `penny blame <file>` | **Which AI session wrote each line, and the prompt behind it.** Works on code written before you installed Penny. `file:10-40` for line by line. |
-| `penny memory add "…"` | One set of project notes, written into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot instructions inside a managed block. `penny memory check` fails CI on drift. |
-| `penny handoff` / `penny pickup --to codex` | A one-page handoff from the latest session (task, files changed, commands, the agent's last words) and a fresh session in any agent that starts from it. |
-| `penny cc install --budget 2` | For Claude Code: a status line with session cost, a spending cap that asks Claude to wrap up instead of stopping mid-edit, and auto-handoffs when a session ends. `penny cc uninstall` removes it. |
-
-### How the cost forecast works
-
-Every message you send re-sends everything the session has loaded so far, so the bigger the session, the more each message costs. Penny reads that from the transcript, which makes the minimum exact. After an hour away, Claude Code's prompt cache expires and the next message pays full price to re-load the whole session; Penny shows how long the cache has left.
-
-The likely cost is a range, never a single number: the same request can cost many times more on one run than another. Penny learns it from your own history, separately for each model (models differ a lot: on Opus a prompt typically costs far more relative to the session size than on Sonnet). Tested on about 80,000 prompts from 463 developers' real Claude Code sessions, about 4 in 5 landed inside the range ([how](scripts/backtest-external/README.md)). The status line from `penny cc install` shows it too: `next ≥$0.05 · cache 48m · likely $0.85`.
+| `penny` | Overview: this week's usage per agent, sessions in this project, open handoffs, note sync state. |
+| `penny estimate ["prompt"]` | The full estimate: this message, the next hour of work, and a fresh session. |
+| `penny cost` | This session right now: tokens loaded, spend, and how long the cache stays warm. |
+| `penny usage` | Tokens per agent, the last five hours, the heaviest session, and Codex plan limits with time to reset. |
+| `penny blame <file>` | Which AI session wrote each line, and the prompt behind it. |
+| `penny memory add "…"` | One set of project notes written into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot instructions. |
+| `penny handoff` / `penny pickup --to codex` | A one-page handoff from the latest session, and a fresh session in any agent that starts from it. |
+| `penny cc install --budget 2` | The status line plus a spending cap that asks Claude to wrap up instead of stopping mid-edit, and handoffs when a session ends. |
 
 <p align="center">
   <img src="web/public/screens/blame.png" alt="penny blame src/orders.ts: lines grouped by the AI session and prompt that wrote them." width="820">

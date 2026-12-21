@@ -12,8 +12,14 @@ import type { Estimate } from '../types'
 const next = atom({ plugin: 'penny', key: 'next' } as const, null)
 
 const money = (n: number) => (n > 0 && n < 0.01 ? '<$0.01' : n < 10 ? `$${n.toFixed(2)}` : `$${n.toFixed(0)}`)
+const pts = (p: number) => (p < 0.1 ? '<0.1%' : p < 1 ? `${p.toFixed(1)}%` : `${Math.round(p)}%`)
+// on a Pro/Max plan, in points of the 5-hour window; otherwise dollars
 const range = (e: Estimate) =>
-  money(e.low) === money(e.high) ? `about ${money(e.likely)}` : `likely ${money(e.likely)} · ${money(e.low)}–${money(e.high)}`
+  e.plan
+    ? `about ${pts(e.plan.likely)} of your 5-hour window · ${pts(e.plan.low)}–${pts(e.plan.high)}`
+    : money(e.low) === money(e.high)
+      ? `about ${money(e.likely)}`
+      : `likely ${money(e.likely)} · ${money(e.low)}–${money(e.high)}`
 
 type Api = EngineInterface
 
@@ -28,7 +34,7 @@ async function estimate($: Api, prompt?: string): Promise<Estimate | undefined> 
     if (out.exitCode !== 0) return undefined
     const j = JSON.parse(out.stdout)
     if (!j.next) return undefined
-    return { likely: j.next.typical, low: j.next.low, high: j.next.high, atLeast: j.atLeastUsd ?? 0, words: j.next.words ?? null }
+    return { likely: j.next.typical, low: j.next.low, high: j.next.high, atLeast: j.atLeastUsd ?? 0, words: j.next.words ?? null, plan: j.plan?.next ?? null }
   } catch {
     return undefined
   }
@@ -71,7 +77,7 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box gap="sm">
-        <Text dimColor>penny · next message {range(est)} · never less than {money(est.atLeast)}</Text>
+        <Text dimColor>penny · next message {range(est)}{est.plan ? '' : ` · never less than ${money(est.atLeast)}`}</Text>
       </Box>
     )
   })

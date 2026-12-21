@@ -13,13 +13,13 @@ const site =
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
-  title: { default: "Penny — the companion for your AI coding agents", template: "%s · Penny" },
+  title: { default: "Penny — know what your next message will cost", template: "%s · Penny" },
   description:
-    "Penny works alongside Claude Code, Codex and other coding agents: see what they used, which lines they wrote, keep them on one set of project rules, and hand work between them.",
+    "What your next Claude Code message will cost, before you send it: in dollars or as a share of your Pro/Max limit. Learned from your own history.",
   openGraph: {
     type: "website",
-    title: "Penny — the companion for your AI coding agents",
-    description: "See what your coding agents used, which lines they wrote, and keep them all on the same page.",
+    title: "Penny — know what your next message will cost",
+    description: "What your next Claude Code message will cost, before you send it.",
     images: ["/og.png"],
   },
   twitter: { card: "summary_large_image", images: ["/og.png"] },

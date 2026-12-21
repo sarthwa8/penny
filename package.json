@@ -1,7 +1,7 @@
 {
   "name": "penny-code",
-  "version": "0.2.0",
-  "description": "The companion for your AI coding agents: usage and limits, AI blame, one set of project notes for every agent, and handoffs between Claude Code, Codex and others.",
+  "version": "0.2.1",
+  "description": "Know what your next Claude Code message will cost before you send it: in dollars, or as a share of your Pro/Max limit. Learned from your own history, with AI blame, shared notes and handoffs as extras.",
   "type": "module",
   "license": "MIT",
   "author": "Sarthak Sukhral (https://github.com/sarthwa8)",

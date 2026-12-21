@@ -1,13 +1,13 @@
 {
   "name": "penny",
   "owner": { "name": "sarthwa8", "url": "https://github.com/sarthwa8" },
-  "metadata": { "description": "Penny, the companion for your AI coding agents." },
+  "metadata": { "description": "Penny: what your next Claude Code message will cost, in dollars or as a share of your plan limit." },
   "plugins": [
     {
       "name": "penny",
       "source": "./plugin",
       "description": "Usage and limits, AI blame, shared project notes and handoffs as slash commands, plus automatic handoffs and an optional budget.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "homepage": "https://penny-code.vercel.app",
       "license": "MIT"
     }

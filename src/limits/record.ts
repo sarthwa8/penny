@@ -93,10 +93,22 @@ export function recordLimit(s: LimitSample | undefined): void {
 }
 
 /** Every recorded sample, oldest first; skips torn or foreign lines. */
-export function readLimitSamples(file = LIMITS_FILE()): LimitSample[] {
+export function readLimitSamples(file = LIMITS_FILE(), opts: { tailBytes?: number } = {}): LimitSample[] {
   let text = "";
   try {
-    text = fs.readFileSync(file, "utf8");
+    if (opts.tailBytes) {
+      // the status line only needs the last few days; don't read a year of lines
+      const fd = fs.openSync(file, "r");
+      try {
+        const size = fs.fstatSync(fd).size;
+        const len = Math.min(size, opts.tailBytes);
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, size - len);
+        text = buf.toString("utf8"); // a cut first line fails to parse and is skipped
+      } finally {
+        fs.closeSync(fd);
+      }
+    } else text = fs.readFileSync(file, "utf8");
   } catch {
     return [];
   }

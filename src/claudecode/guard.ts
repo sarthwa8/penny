@@ -9,6 +9,7 @@
 import { formatUSD } from "../cost/pricing.js";
 import type { TranscriptSummary } from "./transcript.js";
 import type { StatusForecast } from "../forecast/commands.js";
+import { clock, points, type PlanView } from "../limits/plan.js";
 
 export const WARN_FRACTION = 0.8;
 
@@ -66,9 +67,20 @@ const shortUSD = (n: number) => (n > 0 && n < 0.01 ? "<$0.01" : `$${n.toFixed(2)
 export function renderStatusLine(
   s: Pick<TranscriptSummary, "costUsd" | "contextTokens" | "unpricedModels">,
   budgetUsd: number | undefined,
-  opts: { color?: boolean; todayUsd?: number; forecast?: StatusForecast } = {},
+  opts: { color?: boolean; todayUsd?: number; forecast?: StatusForecast; plan?: PlanView; nowMs?: number; update?: string } = {},
 ): string {
   const c = opts.color === false ? { brass: "", dim: "", green: "", yellow: "", red: "", reset: "" } : C;
+  const tail = opts.update ? ` ${c.dim}·${c.reset} ${c.brass}penny ${opts.update} out: penny update${c.reset}` : "";
+  return renderLine(s, budgetUsd, opts, c) + tail;
+}
+
+function renderLine(
+  s: Pick<TranscriptSummary, "costUsd" | "contextTokens" | "unpricedModels">,
+  budgetUsd: number | undefined,
+  opts: { todayUsd?: number; forecast?: StatusForecast; plan?: PlanView; nowMs?: number },
+  c: Record<keyof typeof C, string>,
+): string {
+  if (opts.plan) return renderPlanLine(s, opts.plan, c, opts.forecast, opts.nowMs ?? Date.now());
   const parts: string[] = [`${c.brass}◆ penny${c.reset}`, `${formatUSD(s.costUsd)} session`];
   if (opts.todayUsd !== undefined) parts.push(`${c.dim}${formatUSD(opts.todayUsd)} today${c.reset}`);
   if (s.contextTokens) parts.push(`${c.dim}ctx ${Math.round(s.contextTokens / 1000)}k${c.reset}`);
@@ -86,5 +98,36 @@ export function renderStatusLine(
     parts.push(`${color}${bar} ${Math.round(f * 100)}% of ${formatUSD(budgetUsd)}${f >= 1 ? " · tools blocked" : ""}${c.reset}`);
   }
   if (s.unpricedModels.length) parts.push(`${c.dim}(${s.unpricedModels.join(", ")} unpriced)${c.reset}`);
+  return parts.join(` ${c.dim}·${c.reset} `);
+}
+
+/**
+ * The status line on a Pro/Max plan: the 5-hour window first, then this
+ * message as points of it once Penny has learned your rate, then when the
+ * window runs out at this pace. Dollars only as a fallback for the message.
+ */
+function renderPlanLine(
+  s: Pick<TranscriptSummary, "contextTokens">,
+  p: PlanView,
+  c: Record<keyof typeof C, string>,
+  f: StatusForecast | undefined,
+  nowMs: number,
+): string {
+  const parts: string[] = [`${c.brass}◆ penny${c.reset}`];
+  const five = p.fiveHour;
+  if (five) {
+    const color = five.pct >= 90 ? c.red : five.pct >= 70 ? c.yellow : c.green;
+    const filled = Math.min(8, Math.max(0, Math.round((five.pct / 100) * 8)));
+    const resets = five.resetsAt ? ` ${c.dim}resets ${clock(five.resetsAt * 1000)}${c.reset}` : "";
+    parts.push(`${color}${"▓".repeat(filled)}${"░".repeat(8 - filled)} ${Math.round(five.pct)}% of 5h${c.reset}${resets}`);
+  }
+  if (p.next) parts.push(`next ~${points(p.next.likely)} ${c.dim}(${points(p.next.low)}–${points(p.next.high)})${c.reset}`);
+  else if (f?.likely !== undefined) parts.push(`${c.dim}next likely ${shortUSD(f.likely)} at API prices${c.reset}`);
+  if (f?.cold && s.contextTokens) parts.push(`${c.yellow}cache cold${c.reset}`);
+  if (p.runsOutAt) {
+    const mins = Math.round((p.runsOutAt - nowMs) / 60_000);
+    parts.push(`${mins <= 60 ? c.red : c.yellow}runs out ~${clock(p.runsOutAt)} at this pace${c.reset}`);
+  }
+  if (p.sevenDay && p.sevenDay.pct >= 50) parts.push(`${p.sevenDay.pct >= 80 ? c.yellow : c.dim}week ${Math.round(p.sevenDay.pct)}%${c.reset}`);
   return parts.join(` ${c.dim}·${c.reset} `);
 }
