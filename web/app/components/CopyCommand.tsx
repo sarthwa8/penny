@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 export function CopyCommand({ command, label }: { command: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -9,7 +9,15 @@ export function CopyCommand({ command, label }: { command: string; label?: strin
       <span className="prompt" aria-hidden="true">
         $
       </span>
-      <code>{command}</code>
+      <code>
+        {/* a long command breaks only after "&&", never inside a command */}
+        {command.split(" && ").map((part, i, all) => (
+          <Fragment key={i}>
+            {i > 0 && " "}
+            <span className="cmd-part">{i < all.length - 1 ? `${part} &&` : part}</span>
+          </Fragment>
+        ))}
+      </code>
       <button
         type="button"
         aria-label={label ?? `Copy ${command}`}

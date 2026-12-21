@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { CopyCommand } from "./components/CopyCommand";
 import { GITHUB } from "./components/Chrome";
@@ -89,12 +90,8 @@ export default function Home() {
               <span className="dim">/plugin install</span> penny@penny
             </code>
           </pre>
-          <p className="statusline-demo" aria-label="Example status line on a Pro or Max plan">
-            <span className="y">◆ penny</span> 23% of 5h · resets 5:10pm · next ~2% (1–4%) · runs out ~3:40pm
-          </p>
-          <p className="statusline-demo" aria-label="Example status line on an API key">
-            <span className="y">◆ penny</span> $2.73 session · ctx 175k · next ≥$0.04 · cache 49m · likely $0.71
-          </p>
+          <StatusDemo label="Example status line on a Pro or Max plan" parts={["23% of 5h", "resets 5:10pm", "next ~2% (1–4%)", "runs out ~3:40pm"]} />
+          <StatusDemo label="Example status line on an API key" parts={["$2.73 session", "ctx 175k", "next ≥$0.04", "cache 49m", "likely $0.71"]} />
         </div>
       </section>
 
@@ -145,5 +142,19 @@ export default function Home() {
         </div>
       </section>
     </div>
+  );
+}
+
+function StatusDemo({ label, parts }: { label: string; parts: string[] }) {
+  return (
+    <p className="statusline-demo" aria-label={label}>
+      <span className="y">◆ penny</span>
+      {parts.map((p) => (
+        <Fragment key={p}>
+          <span className="sep"> · </span>
+          <span>{p}</span>
+        </Fragment>
+      ))}
+    </p>
   );
 }

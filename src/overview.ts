@@ -12,7 +12,7 @@ import { formatUSD } from "./cost/pricing.js";
 import { claudeDir } from "./agents/claude.js";
 import { pennyInstalled } from "./claudecode/settings.js";
 import { ccBudget } from "./claudecode/commands.js";
-import { PENNY_VERSION } from "./version.js";
+import { PENNY_TAGLINE, PENNY_VERSION } from "./version.js";
 
 export function runOverview(): number {
   const dir = process.cwd();
@@ -22,7 +22,7 @@ export function runOverview(): number {
   const sessions = loadSessions({ sinceMs: Date.now() - 7 * 86_400_000 });
 
   console.log("");
-  console.log(`${bold("Penny")} ${dim(`v${PENNY_VERSION} · the companion for your coding agents`)}`);
+  console.log(`${bold("Penny")} ${dim(`v${PENNY_VERSION} · ${PENNY_TAGLINE.toLowerCase().replace(/\.$/, "")}`)}`);
   console.log("");
   console.log(bold("This week"));
   const rows = summarizeUsage(sessions);

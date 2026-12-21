@@ -1,3 +1,4 @@
+import { Code } from "../components/Code";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GITHUB } from "../components/Chrome";
@@ -44,10 +45,8 @@ export default function Docs() {
         <section id="install">
           <h2>Install</h2>
           <p>Penny needs Node.js 20 or newer.</p>
-          <pre>
-            <code>{`npm install -g penny-code     # installs the \`penny\` command
-penny                         # run it inside a project`}</code>
-          </pre>
+          <Code>{`npm install -g penny-code     # installs the \`penny\` command
+penny                         # run it inside a project`}</Code>
           <p>
             Or try it without installing: <code>npx penny-code</code>. There&apos;s nothing to configure and no account. Penny finds Claude
             Code sessions in <code>~/.claude</code> and Codex sessions in <code>~/.codex</code>; set <code>CLAUDE_CONFIG_DIR</code> or{" "}
@@ -66,11 +65,9 @@ penny                         # run it inside a project`}</code>
 
         <section id="usage">
           <h2>Usage and limits</h2>
-          <pre>
-            <code>{`penny usage              # last 7 days
+          <Code>{`penny usage              # last 7 days
 penny usage --days 30
-penny usage --json`}</code>
-          </pre>
+penny usage --json`}</Code>
           <p>For each agent you get the number of sessions, the tokens used, the last five hours, and the session that used the most.</p>
           <ul>
             <li>
@@ -94,10 +91,8 @@ penny usage --json`}</code>
 
         <section id="cost">
           <h2>What a message will cost</h2>
-          <pre>
-            <code>{`penny cost        # this session now: tokens loaded, spend, cache, the minimum for the next message
-penny estimate    # the likely cost of the next message, here and in a fresh session`}</code>
-          </pre>
+          <Code>{`penny cost        # this session now: tokens loaded, spend, cache, the minimum for the next message
+penny estimate    # the likely cost of the next message, here and in a fresh session`}</Code>
           <p>
             Every message re-sends everything the session has already loaded, so a big session makes every message expensive. Penny
             reads that from the transcript, so <strong>the minimum is exact</strong>. Claude Code&apos;s prompt cache lasts about an hour:
@@ -120,11 +115,9 @@ penny estimate    # the likely cost of the next message, here and in a fresh ses
 
         <section id="blame">
           <h2>AI blame</h2>
-          <pre>
-            <code>{`penny blame src/orders.ts          # summary: which sessions wrote this file
+          <Code>{`penny blame src/orders.ts          # summary: which sessions wrote this file
 penny blame src/orders.ts:40-80    # line by line
-penny blame src/orders.ts --days 30 --json`}</code>
-          </pre>
+penny blame src/orders.ts --days 30 --json`}</Code>
           <p>
             Each time Claude Code or Codex edits a file, its session log records the lines it added and the prompt it was answering. Penny
             reads those logs (the last 90 days by default) and matches the lines in your file today against them. Each matched line is
@@ -145,13 +138,11 @@ penny blame src/orders.ts --days 30 --json`}</code>
             <code>AGENTS.md</code>, and so on. Penny keeps your project notes in <code>.penny/memory.md</code> and writes them into each of
             those files.
           </p>
-          <pre>
-            <code>{`penny memory add "use pnpm, never npm"
+          <Code>{`penny memory add "use pnpm, never npm"
 penny memory                     # list notes and where they're synced
 penny memory remove 2
 penny memory sync --all          # also write GEMINI.md, Cursor and Copilot files
-penny memory check               # exits 1 if any file is out of date (for CI)`}</code>
-          </pre>
+penny memory check               # exits 1 if any file is out of date (for CI)`}</Code>
           <p>
             Notes go inside a marked block, between <code>&lt;!-- penny:memory:start --&gt;</code> and{" "}
             <code>&lt;!-- penny:memory:end --&gt;</code>. Everything else in the file is left as it is.
@@ -181,12 +172,10 @@ penny memory check               # exits 1 if any file is out of date (for CI)`}
             it changed, the commands it ran, and the last thing the agent said. It lets the next session start from a page instead of from
             nothing, or instead of re-reading a whole transcript.
           </p>
-          <pre>
-            <code>{`penny handoff                      # from the latest session in this folder
+          <Code>{`penny handoff                      # from the latest session in this folder
 penny handoff --from codex --note "refund test still failing"
 penny pickup --to claude           # or codex, gemini
-penny pickup --print               # print the prompt to paste anywhere`}</code>
-          </pre>
+penny pickup --print               # print the prompt to paste anywhere`}</Code>
           <p>
             <code>penny pickup</code> starts the agent you name with the newest open handoff as its first message, then marks the handoff
             as picked up. With Claude Code you can also have a handoff written automatically whenever a session that changed files ends;
@@ -196,13 +185,11 @@ penny pickup --print               # print the prompt to paste anywhere`}</code>
 
         <section id="claude-code">
           <h2>Claude Code extras</h2>
-          <pre>
-            <code>{`penny cc install --budget 2     # status line, $2 spending cap, auto-handoffs
+          <Code>{`penny cc install --budget 2     # status line, $2 spending cap, auto-handoffs
 penny cc budget 5               # change the cap
 penny cc budget off             # remove the cap
 penny cc status                 # what's installed
-penny cc uninstall              # remove everything Penny added`}</code>
-          </pre>
+penny cc uninstall              # remove everything Penny added`}</Code>
           <p>
             Install adds three entries to <code>~/.claude/settings.json</code> (or <code>.claude/settings.local.json</code> with{" "}
             <code>--project</code>), after backing up the file:
@@ -232,9 +219,7 @@ penny cc uninstall              # remove everything Penny added`}</code>
           <p>
             If you use Claude Code in the desktop app, or would rather not open a terminal, install Penny as a plugin. Type these in Claude Code:
           </p>
-          <pre>
-            <code>{"/plugin marketplace add sarthwa8/penny\n/plugin install penny@penny"}</code>
-          </pre>
+          <Code>{"/plugin marketplace add sarthwa8/penny\n/plugin install penny@penny"}</Code>
           <p>Penny&apos;s features then become slash commands, and Claude explains the results in plain language:</p>
           <table>
             <thead>
@@ -293,14 +278,12 @@ penny cc uninstall              # remove everything Penny added`}</code>
             Penny also ships a small coding agent of its own, built on the Claude Agent SDK, for people who pay per token with an API key
             and want hard cost control. It&apos;s optional; nothing above needs it.
           </p>
-          <pre>
-            <code>{`export ANTHROPIC_API_KEY=sk-ant-...
+          <Code>{`export ANTHROPIC_API_KEY=sk-ant-...
 penny agent --budget 1             # interactive session capped at $1
-penny agent --plan                 # read-only plan with a cost estimate, then approve
+penny agent --plan                 # read-only plan and its cost, then approve
 penny agent -p "summarize src/" --budget 0.25 --json
-penny estimate "add rate limiting to login"   # also prices the task for penny agent
-penny demo                         # scripted tour, no key needed`}</code>
-          </pre>
+penny estimate "add rate limiting"   # also prices the task for penny agent
+penny demo                         # scripted tour, no key needed`}</Code>
           <p>
             Budgets warn at 80%, give the agent one wrap-up turn at 100%, then halt and write a handoff. A loop guard pauses the agent when
             the same call keeps failing, and <code>/undo</code> restores files changed since your last prompt. Every turn&apos;s cost is
