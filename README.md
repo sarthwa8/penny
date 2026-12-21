@@ -3,7 +3,7 @@
 
 <p align="center">
   <strong>Know what your next message will cost before you send it.</strong><br>
-  In dollars, or as a share of your Claude Pro/Max limit. Learned from your own history, and checked against it.
+  Pay per token? See it in dollars. On a Pro or Max plan? See it as a share of your limit.
 </p>
 <p align="center">
   <a href="https://penny-code.vercel.app/">Website</a> ·

@@ -58,8 +58,7 @@ export default function Home() {
         </div>
         <h1>Know what your next message will cost, before you send it.</h1>
         <p className="lede">
-          In dollars, or as a share of your Claude Pro or Max limit, right in Claude Code&apos;s status line. Learned from your own history,
-          and checked against it.
+          Pay per token? See it in dollars. On a Pro or Max plan? See it as a share of your limit.
         </p>
         <div className="actions">
           <CopyCommand command="npm i -g penny-code && penny cc install" label="Copy the command that installs Penny's status line" />
