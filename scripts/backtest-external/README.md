@@ -18,6 +18,7 @@ python swechat.py
 python netpreme.py
 pip install numpy && python nexthour.py
 python promptwords.py   # add --export to regenerate src/forecast/wordModel.ts
+python limits_codex.py data/codex_limits
 ```
 
 Results on 2026-12-14, with `swechat.py` an exact port of `forecast()`:
@@ -92,3 +93,34 @@ the right way: "what does this function do?" ×0.6, "Hello, Claude" ×0.8,
 "continue" ×2.1, "implement auth across the whole codebase, with tests, and
 run them" ×3.2. `fetch.py` keeps the first 2,000 characters of each prompt for
 this; the repo holds none of them (the parity vectors are synthetic).
+
+## Plan limits (`limits_codex.py`)
+
+Most people pay a plan, not per token, so "how much of my limit will this
+use?" may matter more than dollars. Codex logs record, after every model call,
+the plan's 5-hour and weekly `used_percent`; Claude Code shows the same only
+to its status line, where Penny now records it (`src/limits/record.ts`).
+
+Public Codex logs with limits are scarce: 7 Hugging Face datasets, 6 people,
+88 sessions, 12,232 model calls (mostly one person; plans Plus, Team,
+"sci_plus", Pro Lite and older logs without a plan). Each 5-hour window pairs
+the tokens a person spent, weighted like OpenAI's prices (cached input 0.1×,
+output 8×), with the percentage points it used. Results on 2026-12-21:
+
+| 5-hour windows | Windows | Typical miss | In p10–p90 range |
+|---|---|---|---|
+| Your usual window, ignoring tokens | 89 | 12.0 points | 66% |
+| Tokens × your own past rate | 89 | 5.2 points | 71% |
+| Tokens × other people's rate on the same plan | 14 | 2.6 points | 64% |
+
+So limits do track weighted tokens: knowing the work cuts the miss by more
+than half. On Plus, a million weighted tokens used about 23% of a 5-hour
+window (p10–p90: 17–31%). The rate drifts (Plus: 22.6 in June, 30.6 in
+November), so learn it from recent windows. The fit agrees that output counts
+about 9× fresh input, close to the price; whether cached input counts less
+than its price is unclear with this little data. Weekly windows: too few (12)
+to say anything yet. Too small to ship a prediction on; enough to keep
+recording and to use a plan's rate as a starting point.
+
+The datasets mostly carry no license, so they are read here and not
+redistributed.
